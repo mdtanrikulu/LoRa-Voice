@@ -24,10 +24,10 @@ export function sleep(seconds, signal, tick = () => {}) {
 }
 
 /** Plays a clip to its end. Without sound, or if the browser refuses, it only takes the time. */
-export async function playClip(clip, { muted, signal, tick }) {
+export async function playClip(clip, { isMuted, signal, tick }) {
   if (signal.aborted) throw new Stopped();
   const silently = () => sleep(Math.min(clip.seconds, 3), signal, tick);
-  if (muted) return silently();
+  if (isMuted()) return silently();
   const audio = new Audio(clip.file);
   try {
     await audio.play();
@@ -43,6 +43,7 @@ export async function playClip(clip, { muted, signal, tick }) {
     };
     const timer = setInterval(() => {
       if (signal.aborted) return finish(reject, new Stopped());
+      audio.muted = isMuted();
       tick(audio.currentTime / clip.seconds);
       if (audio.ended || audio.error) {
         tick(1);
@@ -53,9 +54,9 @@ export async function playClip(clip, { muted, signal, tick }) {
 }
 
 /** Reads a text with a voice that is installed on this device, if there is one. */
-export async function readAloud(text, { muted, signal, tick }) {
+export async function readAloud(text, { isMuted, signal, tick }) {
   const seconds = Math.min(12, 1.5 + text.length / 15);
-  const voice = muted ? null : localVoice();
+  const voice = isMuted() ? null : localVoice();
   if (!voice) return sleep(Math.min(seconds, 3), signal, tick);
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.voice = voice;
@@ -67,6 +68,7 @@ export async function readAloud(text, { muted, signal, tick }) {
   try {
     for (let waited = 0; !ended && waited < 60; waited += 0.1) {
       await sleep(0.1, signal);
+      if (isMuted()) break;
       tick(Math.min(0.97, waited / seconds));
     }
     tick(1);
