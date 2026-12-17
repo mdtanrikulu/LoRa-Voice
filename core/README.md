@@ -13,6 +13,9 @@ implement it, in open or closed source.
 | [`schema/`](schema) | JSON Schemas of the files above |
 | [`tools/generate.py`](tools/generate.py) | generates the two test files |
 
+The specification is also a [web page](https://mdtanrikulu.github.io/LoRa-Voice/spec/), with a packet inspector and other
+figures to try out. It is created from `protocol.md`, which remains the normative text.
+
 ## Writing an implementation
 
 Work through the specification in this order. Each step can be tested alone.

@@ -50,6 +50,8 @@ input:not([type=checkbox]), select { width: 100%; min-height: 46px; padding: 8px
 .sun { fill: var(--sun); } .far { fill: var(--far); } .far-light { fill: var(--far-light); } .mid { fill: var(--mid); } .near { fill: var(--near); } .trees { fill: var(--deep); }
 nav { display: flex; justify-content: space-between; gap: 16px; font-size: 16px; }
 nav strong { font-weight: 850; }
+nav span { display: flex; gap: 24px; }
+.more { margin-top: 16px; }
 .title { display: grid; justify-items: center; gap: 10px; margin-top: clamp(14px, 2.4vh, 30px); text-align: center; }
 h1 { font-size: clamp(33px, 4.6vw, 56px); line-height: 1.03; font-weight: 850; letter-spacing: -.022em; text-wrap: balance; }
 .title p { max-width: 100ch; font-size: clamp(16px, 1.5vw, 19px); line-height: 1.4; text-wrap: balance; }
@@ -197,7 +199,7 @@ footer p { flex-basis: 100%; max-width: 80ch; font-size: 14px; color: #b4cacc; }
 }
 @media (max-width: 600px) {
   body { font-size: 16px; }
-  nav { font-size: 15px; }
+  nav { font-size: 15px; } nav span { gap: 14px; }
   .stage { min-height: 276px; }
   .person { width: 104px; } .person.left { left: 0; } .person.right { right: 0; }
   .bubble { bottom: 124px; width: 78%; font-size: 15px; padding: 9px 11px; }

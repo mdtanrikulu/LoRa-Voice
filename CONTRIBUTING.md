@@ -42,6 +42,9 @@ Each guide explains how to build and test its part.
   python3 core/tools/generate.py --check
   ```
 
+  After a change to `core/protocol.md`, also update its web page with
+  `node demo/tools/build_spec.js`.
+
 - Write commit subjects in the imperative mood: "Reject profiles with a zero scale".
 
 ## Adding a platform

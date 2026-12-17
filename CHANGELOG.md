@@ -19,6 +19,8 @@ Version 2 is a new start and does not interoperate with earlier code.
 - Half-duplex operation, so that devices do not transcribe their own loudspeaker.
 - A limit for the values in voice profiles, because extreme ones crashed the engine.
 - `demo/`: a web page with two simulated radios and voices from the real speech engine.
+- `demo/spec/`: the specification as a web page, with a packet inspector, an airtime
+  calculator, a timeline of requests and a text splitter.
 - Architecture notes, design decisions, an evaluation and a field test checklist.
 
 ### Changed

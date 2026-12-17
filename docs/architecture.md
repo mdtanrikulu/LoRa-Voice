@@ -27,6 +27,8 @@ honest: two independent implementations have to agree with the same test files.
 
 `demo/` is a web page with its own small implementation of the protocol, tested with the
 same files. Its radio is simulated and its speech was made beforehand with `native/`.
+`demo/spec/` shows the specification. Its text is created from `core/protocol.md`, and a
+test fails when the two differ.
 
 ## Path of a message
 

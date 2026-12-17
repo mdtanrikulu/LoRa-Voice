@@ -1,5 +1,7 @@
 # LoRa-Voice demo
 
+**[Open the demo](https://mdtanrikulu.github.io/LoRa-Voice/)** · **[Open the specification](https://mdtanrikulu.github.io/LoRa-Voice/spec/)**
+
 A web page in which two simulated radios exchange text and voices, and you hear what comes
 out. It is meant for people who want to understand LoRa-Voice without owning a radio.
 
@@ -11,6 +13,23 @@ You can
 - hear six voices as recorded and as spoken by the other radio, and take their 208-byte
   packets apart.
 
+## The specification
+
+[`spec/`](spec/) shows the [protocol specification](../core/protocol.md) with figures to try out:
+
+- a packet inspector, which also checks packets of your own program and names the reason if
+  receivers would ignore them,
+- the time on air for any size and number of relays,
+- the requests a radio sends in ten days, calculated with the real state machine,
+- the text splitter.
+
+`spec/index.html` is created. After changing `core/protocol.md` or
+`tools/spec-template.html`, run this in `demo/`, otherwise a test fails:
+
+```bash
+node tools/build_spec.js
+```
+
 ## Run it
 
 ```bash
@@ -19,8 +38,8 @@ python3 -m http.server 8000
 ```
 
 Then open <http://localhost:8000>. Opening `index.html` as a file does not work, because
-browsers do not load modules that way. There is nothing to install or build, and the page
-makes no connections to other servers.
+browsers do not load modules that way. There is nothing to install, and the pages
+make no connections to other servers.
 
 ## What is real and what is not
 
@@ -43,6 +62,9 @@ range, firmware, Bluetooth, microphones or the speed of a phone.
 | `js/protocol.js` | the [protocol](../core/protocol.md): packets, splitting, profile exchange |
 | `js/airtime.js` | time on air |
 | `js/mesh.js` | two radios and a clock; turns a message into a list of events |
+| `js/inspect.js` | takes packets apart and explains why one is ignored |
+| `js/timeline.js` | when a radio asks for a voice again |
+| `spec/` | the specification; its text comes from `tools/build_spec.js` |
 | `js/app.js`, `js/draw.js`, `js/sound.js` | the page |
 | `voices.json`, `audio/` | voices and speech, created by `tools/render_voices.py` |
 
@@ -56,7 +78,8 @@ node --test
 ```
 
 This runs all of `core/test-vectors.json` and `core/session-scenarios.json` against
-`js/protocol.js`, and checks the simulated exchange.
+`js/protocol.js`, and checks the simulated exchange and that the specification page has the
+current text.
 
 ## Change the voices or sentences
 
@@ -74,10 +97,12 @@ from the root of the repository:
 git subtree push --prefix demo origin gh-pages
 ```
 
-Then choose the branch `gh-pages` and the folder `/` under *Settings → Pages*.
+The first time, choose the branch `gh-pages` and the folder `/` under *Settings → Pages*. The
+site does not follow the repository by itself: repeat the command to update it.
 
 ## Licence
 
-GPL-3.0-or-later, like the rest of the project. The sample voices are part of
+GPL-3.0-or-later, like the rest of the project. The text of the specification is under
+Apache-2.0. The sample voices are part of
 [ZONOS3-Mini](https://github.com/Zyphra/ZONOS3-Mini) ([MIT](audio/LICENSE)), the fonts are
 Overpass and Overpass Mono ([SIL OFL 1.1](fonts/OFL.txt)).
