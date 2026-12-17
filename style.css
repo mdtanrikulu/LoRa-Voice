@@ -56,6 +56,16 @@ nav span { display: flex; gap: 24px; }
 h1 { font-size: clamp(33px, 4.6vw, 56px); line-height: 1.03; font-weight: 850; letter-spacing: -.022em; text-wrap: balance; }
 .title p { max-width: 100ch; font-size: clamp(16px, 1.5vw, 19px); line-height: 1.4; text-wrap: balance; }
 .title .row { justify-content: center; margin-top: 4px; }
+#sound { display: flex; align-items: center; gap: 11px; min-width: 164px; background: #fff; border-color: #0b2b33; color: #0b2b33; }
+#sound:hover { background: #fff6d9; }
+#sound.off { background: transparent; border-color: currentColor; color: inherit; }
+.level { position: relative; display: flex; align-items: center; gap: 3px; height: 24px; }
+.level i { width: 4px; height: 100%; border-radius: 2px; background: #16806f; animation: level .9s ease-in-out infinite alternate; }
+.level i:nth-child(1) { height: 60%; } .level i:nth-child(2) { height: 90%; animation-delay: -.5s; } .level i:nth-child(3) { animation-delay: -.2s; }
+.level i:nth-child(4) { height: 80%; animation-delay: -.75s; } .level i:nth-child(5) { height: 55%; animation-delay: -.35s; }
+@keyframes level { from { transform: scaleY(.3); } to { transform: scaleY(1); } }
+.off .level i { height: 4px; background: currentColor; animation: none; }
+.off .level::after { content: ""; position: absolute; top: 11px; left: -2px; right: -2px; height: 3px; border-radius: 2px; background: currentColor; transform: rotate(-45deg); }
 :root .scene .main { background: light-dark(#0b2b33, #ffcf33); color: light-dark(#fff, #0b2b33); }
 .stage { position: relative; flex: 1; min-height: 262px; }
 .person { position: absolute; bottom: -6px; width: clamp(120px, 13vw, 160px); }
@@ -85,6 +95,7 @@ h1 { font-size: clamp(33px, 4.6vw, 56px); line-height: 1.03; font-weight: 850; l
 
 .chip { position: absolute; z-index: 3; top: 0; left: 0; display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 6px; border-radius: 99px; background: #fff; color: #0b2b33; box-shadow: 0 4px 0 #0b2b3344; font-size: 15px; line-height: 1.15; font-weight: 750; white-space: nowrap; }
 .chip small { display: block; font-size: 13px; font-weight: 500; color: #48636a; }
+.chip.reading small { color: #0b2b33; }
 .chip .icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--voice); color: #0b2b33; font-size: 22px; font-weight: 850; }
 .chip .icon svg { width: 22px; }
 .chip.voice .icon { width: 74px; height: 74px; background: #0b2b33; }
@@ -199,14 +210,21 @@ footer p { flex-basis: 100%; max-width: 80ch; font-size: 14px; color: #b4cacc; }
 }
 @media (max-width: 600px) {
   body { font-size: 16px; }
-  nav { font-size: 15px; } nav span { gap: 14px; }
+  nav { font-size: 14px; } nav span { gap: 14px; }
   .stage { min-height: 276px; }
-  .person { width: 104px; } .person.left { left: 0; } .person.right { right: 0; }
-  .bubble { bottom: 124px; width: 78%; font-size: 15px; padding: 9px 11px; }
-  .radio { padding: 10px 6px; text-align: center; } .radio h2 { font-size: 15px; }
-  .slots { gap: 4px; } .slot { font-size: 13px; }
-  .slot .ring { width: 66px; height: 66px; } .slot .ring svg { width: 64px; }
-  .title { margin-top: 10px; gap: 8px; }
+  .scene { padding-bottom: 18px; }
+  h1 { font-size: 30px; } .title p { font-size: 15px; max-width: 34ch; }
+  .title .row { gap: 8px; } .title button { min-height: 42px; padding: 6px 13px; font-size: 14.5px; } #sound { min-width: 142px; gap: 8px; } .level { height: 20px; } .off .level::after { top: 9px; }
+  .person { width: 92px; } .person.left { left: 0; } .person.right { right: 0; }
+  .bubble { bottom: 112px; width: 72%; font-size: 14px; padding: 9px 12px; } .bubble b { font-size: 12.5px; } .bubble .waveform { height: 24px; margin-top: 6px; }
+  .chip { gap: 7px; padding: 5px 13px 5px 5px; font-size: 13.5px; } .chip small { font-size: 12px; }
+  .chip .icon, .chip.lost .icon { width: 32px; height: 32px; font-size: 18px; } .chip .icon svg { width: 18px; }
+  .chip.voice .icon { width: 54px; height: 54px; } .chip.voice .icon svg { width: 52px; } .chip.voice.lost .icon { width: 32px; height: 32px; }
+  .radios { gap: 20px; }
+  .radio { padding: 11px 12px 12px; border-radius: 15px; text-align: center; } .radio h2 { font-size: 13.5px; }
+  .slots { gap: 10px; } .slot { gap: 6px; font-size: 12px; } .unknown { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .slot .ring { width: 50px; height: 50px; } .slot .ring svg { width: 48px; } .slot.empty .ring { border-width: 2px; font-size: 22px; }
+  .title { margin-top: 20px; gap: 9px; } .trees { display: none; }
   .steps { gap: 5px; } .steps b { font-size: 15px; } .steps span { display: none; }
   .now { padding-block: 16px 22px; } .caption { margin-top: 12px; min-height: 150px; } .caption p { font-size: 16px; }
   .hex { grid-template-columns: repeat(16, 1fr); gap: 2px; font-size: 12px; } .hex i { height: 25px; }

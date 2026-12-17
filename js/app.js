@@ -96,7 +96,7 @@ function drawRadios(arrivedAt = null) {
           "div",
           { className: `slot ${known ? "" : "empty"} ${arrivedAt === side ? "new" : ""}`, voice: theirs.color },
           ring(known ? voicePrint(theirs.values, theirs.color) : "?"),
-          h("span", {}, known ? `${theirs.name}'s voice` : `${theirs.name}'s voice: unknown`),
+          h("span", {}, `${theirs.name}'s voice`, known ? null : h("span", { className: "unknown" }, ": unknown")),
         ),
       ),
     );
@@ -127,6 +127,9 @@ const CHIPS = {
   unavailable: () => ["Not shared", "×"],
 };
 
+/** Seconds a packet waits half way, so that its size and time on air can be read. */
+const READING_TIME = 1.6;
+
 /** Lets a packet fly from one radio to the other. */
 async function fly(beat, signal) {
   const chip = $("chip");
@@ -148,19 +151,20 @@ async function fly(beat, signal) {
     chip.style.transform = `translate(${x - edge}px, ${y - chip.offsetHeight / 2}px)`;
   };
   const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2);
-  const end = beat.lost ? 0.55 : 1;
-  const seconds = Math.min(3, 1.5 + beat.seconds * 0.45);
-  if (reducedMotion.matches) {
-    place(0.5);
-    await sleep(seconds, signal);
-  } else {
-    await sleep(seconds * end, signal, (share) => place(ease(share) * end));
-  }
+  const half = Math.min(1.3, 0.7 + beat.seconds * 0.2);
+  const move = (from) => sleep(half, signal, (share) => place(from + ease(share) / 2));
+  if (reducedMotion.matches) place(0.5);
+  else await move(0);
+  chip.classList.add("reading");
+  await sleep(READING_TIME, signal);
+  chip.classList.remove("reading");
   if (beat.lost) {
     chip.classList.add("lost");
     chip.replaceChildren(h("span", { className: "icon" }, "×"), h("span", {}, "Lost on the way", h("small", {}, "Nothing arrives")));
-    place(end);
+    place(0.5);
     await sleep(1.6, signal);
+  } else if (!reducedMotion.matches) {
+    await move(0.5);
   }
   chip.hidden = true;
   $(`person-${beat.from}`).classList.remove("busy");
@@ -336,7 +340,7 @@ async function speak(beat, line, signal) {
   const wave = waveform(clip ? clip.peaks : Array.from({ length: 56 }, (_, i) => 35 + 30 * Math.sin(i * 1.7) + 25 * Math.sin(i * 0.6)));
   const whose = beat.voice === "own" ? `in ${nameOf(beat.from)}'s voice` : "in a neutral voice";
   bubble(beat.node, clip ? `${nameOf(beat.node)}'s radio, ${whose}` : `Would be spoken ${whose}`, beat.text, { color: voice.color, wave });
-  const options = { muted: state.muted, signal, tick: wave.progress };
+  const options = { isMuted: () => state.muted, signal, tick: wave.progress };
   await (clip ? playClip(clip, options) : readAloud(beat.text, options));
   await sleep(0.7, signal);
   $(`bubble-${beat.node}`).hidden = true;
@@ -440,8 +444,8 @@ $("play").onclick = () => {
 };
 $("sound").onclick = () => {
   state.muted = !state.muted;
-  $("sound").textContent = state.muted ? "Sound is off" : "Sound is on";
-  $("sound").setAttribute("aria-pressed", String(!state.muted));
+  $("sound").classList.toggle("off", state.muted);
+  $("sound").lastElementChild.textContent = state.muted ? "Sound is off" : "Sound is on";
 };
 
 const sendFromBelow = (line) => {
@@ -491,7 +495,7 @@ function player(clip, title, color, big = false) {
       playing = true;
       knob.replaceChildren(icons.stop());
       try {
-        await playClip(clip, { muted: false, signal, tick: wave.progress });
+        await playClip(clip, { isMuted: () => false, signal, tick: wave.progress });
       } finally {
         playing = false;
         wave.progress(0);
