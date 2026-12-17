@@ -15,7 +15,7 @@ region, preset, distance, number of hops.
 | 2 | Read the text in a plain Meshtastic app on the same channel. | The text is readable. No binary messages appear. |
 | 3 | Turn sharing on at A, restart B, speak on A. | B speaks in A's voice within a few seconds of the first message, and at once from the second. |
 | 4 | Put A in another room, or use a headset there. Let B speak a message through its loudspeaker with its microphone on. | B does not send what it has just spoken. |
-| 5 | Speak for 30 seconds without pausing. | Several messages arrive in order. Nothing is cut inside a word. |
+| 5 | Speak for 30 seconds without pausing. | Several messages arrive in order, at least 2.5 seconds apart. None is missing, and nothing is cut inside a word. |
 | 6 | Turn the internet off on both and repeat step 3. | No difference. |
 | 7 | Turn sharing off at A and restart B. Speak on A. | B uses the neutral voice. |
 
@@ -35,4 +35,5 @@ region, preset, distance, number of hops.
 | 12 | Receive a call during playback. | Playback stops. Within about 5 seconds after the call, the message is spoken again from its beginning. Messages that waited more than 5 minutes are marked "Not spoken". |
 | 13 | Let another app play a notification sound during playback. | Speech continues. |
 | 14 | Turn the phone while recording your voice. | The recording continues. |
-| 15 | Note the time from receiving a text to hearing it, and battery use over an hour. | Record the values. |
+| 15 | On Android 10 or 11, lock the screen, take the radio out of reach for a minute and bring it back. | The phone reconnects. Not certain: these versions may demand the location permission for it. |
+| 16 | Note the time from receiving a text to hearing it, and battery use over an hour. | Record the values. |

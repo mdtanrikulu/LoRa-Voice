@@ -50,8 +50,7 @@ Each guide explains how to build and test its part.
 ## Adding a platform
 
 A new implementation only needs `core/`. Put it in its own top-level directory with
-a README, run both JSON test files in its test suite, and add a job to
-`.github/workflows/ci.yml`. If the specification left you guessing anywhere, that is
+a README, and run both JSON test files in its test suite. If the specification left you guessing anywhere, that is
 a bug in the specification: please report it.
 
 ## Releases

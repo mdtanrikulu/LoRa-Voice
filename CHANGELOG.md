@@ -18,6 +18,10 @@ Version 2 is a new start and does not interoperate with earlier code.
 - Voice sharing settings: nobody (the default), everyone, or chosen nodes.
 - Half-duplex operation, so that devices do not transcribe their own loudspeaker.
 - A limit for the values in voice profiles, because extreme ones crashed the engine.
+- A pause of 2.5 seconds between two texts. Firmware since 2.7 drops faster ones, so that
+  only the first part of a long message arrived.
+- `python/`: an implementation for computers, with the command `lora-voice`.
+- `android/`: an app that talks to the radio through the official Meshtastic SDK.
 - `demo/`: a web page with two simulated radios and voices from the real speech engine.
   Packets wait half way, so that their size and time on air can be read.
 - `demo/spec/`: the specification as a web page, with a packet inspector, an airtime
@@ -26,14 +30,12 @@ Version 2 is a new start and does not interoperate with earlier code.
 
 ### Changed
 
-- Speech synthesis uses ZONOS3-Mini instead of Fish Speech.
-- Speech recognition uses Moonshine's streaming models through its official libraries.
-- The Android app talks to the radio through the official Meshtastic SDK.
+- Speech synthesis uses ZONOS3-Mini instead of VALL-E X.
+- Speech recognition uses Moonshine's streaming models instead of Faster-Whisper.
 - The project is licensed under GPL-3.0-or-later, and `core/` under Apache-2.0.
 
 ### Removed
 
-- The chunked voice transfer of protocol version 1, the Fish Speech and llama.cpp
-  integrations, and the hand-written Bluetooth and Protocol Buffers code.
+- The prototype `main.py` with its VALL-E X and Faster-Whisper integrations.
 
 [Unreleased]: https://github.com/mdtanrikulu/LoRa-Voice/commits/main
