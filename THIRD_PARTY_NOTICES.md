@@ -16,7 +16,8 @@ to include the corresponding licence texts.
 
 `core/models.json` contains one small piece of a third-party work: the neutral voice,
 an embedding of the voice *AmericanFemale* from ZONOS3-Mini, in this project's packet
-format. It is licensed under Apache-2.0.
+format. Unlike the weights it is under the MIT licence, whose text is in
+[`core/LICENSE-neutral-voice`](core/LICENSE-neutral-voice).
 
 `demo/` contains
 

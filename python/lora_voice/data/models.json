@@ -12,7 +12,7 @@
       "engine_commit": "77a3bafdeb2eb2b99d1c15d2bf3339b6062bfc74",
       "neutral_voice": {
         "source": "ZONOS3-Mini default voice AmericanFemale, https://github.com/Zyphra/ZONOS3-Mini/tree/77a3bafdeb2eb2b99d1c15d2bf3339b6062bfc74/assets/default_voices",
-        "license": "Apache-2.0",
+        "license": "MIT",
         "packet_hex": "4c560201010001c07928023ce81d110df2f2fa30a6f131f9e6134600172fd51fed13cf36f10df74fd4ee143205b2350f0a20ebc80c001cf92335f4fd0ae1093a3ceebb0105292d049df1d315cb131c0bca31e3ff602c19e8af22f4e0dc09e6d6f5203204c9c85af0b2db44002dfe33c5baf8fc1de621db1ee4edebccf5ff1231fb181ef53330eb28edec1307fd3a050527f60db9d307d7cee9f01efe07090020cff4000bf4f808e5fdfa2708ed1215db22ee187f1d4aee3bee2543f0000746dcdf590e3c201fd10aeee5111ea05ebbc7"
       },
       "files": [
