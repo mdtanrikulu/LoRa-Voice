@@ -13,6 +13,7 @@ By taking part you agree to the [code of conduct](CODE_OF_CONDUCT.md).
 | `native/` | C++ with a C interface | [native/README.md](native/README.md) |
 | `python/` | Python | [python/README.md](python/README.md) |
 | `android/` | Kotlin | [android/README.md](android/README.md) |
+| `demo/` | JavaScript | [demo/README.md](demo/README.md) |
 | `docs/` | | [architecture](docs/architecture.md), [decisions](docs/decisions/README.md), [field test](docs/field-test.md) |
 
 Each guide explains how to build and test its part.
@@ -25,7 +26,8 @@ Each guide explains how to build and test its part.
 2. **Airtime is shared.** Say how many packets a change adds and when they are
    sent. Nothing may transmit on a timer.
 3. **Voices are biometric data.** Never commit recordings or voice profiles of real
-   people, and never log profiles or message texts. Sharing stays off by default.
+   people, and never log profiles or message texts. Sharing stays off by default. The only
+   recordings here are the published sample voices in `demo/`.
 4. **Offline at run time.** Only the explicit model download may use the internet.
 5. **Text from the radio is untrusted.**
 6. **Document what you did.** Update the README of the part you changed and

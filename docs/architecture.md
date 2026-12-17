@@ -25,6 +25,9 @@ the [design decisions](decisions/README.md).
 platforms share no code apart from `native/`, which is what keeps the specification
 honest: two independent implementations have to agree with the same test files.
 
+`demo/` is a web page with its own small implementation of the protocol, tested with the
+same files. Its radio is simulated and its speech was made beforehand with `native/`.
+
 ## Path of a message
 
 ```

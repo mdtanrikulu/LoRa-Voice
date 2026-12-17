@@ -18,6 +18,7 @@ Version 2 is a new start and does not interoperate with earlier code.
 - Voice sharing settings: nobody (the default), everyone, or chosen nodes.
 - Half-duplex operation, so that devices do not transcribe their own loudspeaker.
 - A limit for the values in voice profiles, because extreme ones crashed the engine.
+- `demo/`: a web page with two simulated radios and voices from the real speech engine.
 - Architecture notes, design decisions, an evaluation and a field test checklist.
 
 ### Changed

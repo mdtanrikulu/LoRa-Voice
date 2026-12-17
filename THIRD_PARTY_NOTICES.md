@@ -1,6 +1,6 @@
 # Third-party software and models
 
-LoRa-Voice does not contain the following works. They are downloaded when you build
+Except for the parts named below the table, LoRa-Voice does not contain the following works. They are downloaded when you build
 or install it, and remain under their own licences. Anyone distributing binaries has
 to include the corresponding licence texts.
 
@@ -17,6 +17,13 @@ to include the corresponding licence texts.
 `core/models.json` contains one small piece of a third-party work: the neutral voice,
 an embedding of the voice *AmericanFemale* from ZONOS3-Mini, in this project's packet
 format. It is licensed under Apache-2.0.
+
+`demo/` contains
+
+- excerpts of six sample voices from ZONOS3-Mini, their embeddings, and speech made with
+  them, under the [MIT licence](demo/audio/LICENSE);
+- the fonts [Overpass and Overpass Mono](https://github.com/RedHatOfficial/Overpass), under
+  the [SIL Open Font License 1.1](demo/fonts/OFL.txt).
 
 "Meshtastic" is a registered trademark of Meshtastic LLC. This project is not
 affiliated with or endorsed by Meshtastic, Zyphra or Moonshine AI.

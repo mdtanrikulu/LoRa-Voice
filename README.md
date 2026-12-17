@@ -17,6 +17,9 @@ single packet of 208 bytes, which is sent once and only to those who ask for it.
                   voice profile, 208 bytes, once ────────────┘
 ```
 
+**[Try the demo](demo/README.md)**: two simulated radios in your browser exchange text and voices, and
+you hear the result.
+
 People without LoRa-Voice can take part: they read and write normal Meshtastic
 messages.
 
@@ -69,6 +72,7 @@ the models, which are downloaded once.
 | [`native/`](native/README.md) | C library for speech synthesis and voice profiles, used by both platforms |
 | [`python/`](python/README.md) | command-line program and library, the reference implementation |
 | [`android/`](android/README.md) | Android app |
+| [`demo/`](demo/README.md) | web page that shows and plays the exchange, with a simulated radio |
 | [`docs/`](docs/architecture.md) | [architecture](docs/architecture.md), [decisions](docs/decisions/README.md), [voice evaluation](docs/evaluation.md), [field test](docs/field-test.md) |
 
 ## Contributing
