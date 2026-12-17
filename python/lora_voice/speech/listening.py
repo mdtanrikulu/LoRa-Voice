@@ -25,6 +25,7 @@ _CHECK_SECONDS: Final = 1.0
 _SILENT_SECONDS: Final = 3.0
 """How long blocks may be missing before the microphone counts as gone."""
 _REOPEN_SECONDS: Final = 2.0
+_MAX_INPUT_LATENCY: Final = 2.0
 _CLOSE_TIMEOUT: Final = 2.0
 
 
@@ -225,19 +226,24 @@ class Microphone:
 def record(
     seconds: float, device: str = "", *, stop: threading.Event | None = None
 ) -> tuple[Samples, int]:
-    """Record until ``seconds`` have passed or ``stop`` is set."""
+    """Record ``seconds`` of audio, or less if ``stop`` is set."""
     sounddevice = import_sounddevice()
     index = find_device(sounddevice, device, "input")
     blocks: list[Samples] = []
+    done = stop or threading.Event()
 
     def receive(data: Any, _frames: int, _timing: Any, _status: Any) -> None:
         blocks.append(data[:, 0].copy())
 
     seconds = min(seconds, MAX_RECORDING_SECONDS)
     stream, rate = _open_input(sounddevice, index, receive)
+    # Blocks arrive some time after they were spoken, so a clock alone would cut the end off.
+    deadline = time.monotonic() + seconds + _MAX_INPUT_LATENCY
     try:
         with stream:
-            (stop or threading.Event()).wait(seconds)
+            while sum(map(len, blocks)) < seconds * rate and time.monotonic() < deadline:
+                if done.wait(_BLOCK_SECONDS):
+                    break
     except sounddevice.PortAudioError as error:
         raise AudioError(f"recording failed: {error}") from error
     if not blocks:

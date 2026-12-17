@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import io
 import logging
 import os
 import signal
@@ -62,7 +63,18 @@ def _discard_output() -> None:
     os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
 
 
+def _accept_any_text() -> None:
+    """Show characters the terminal cannot display as question marks.
+
+    Other people write the messages. One odd character must not lose a whole message.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(errors="replace")
+
+
 def _execute(argv: Sequence[str] | None) -> int:
+    _accept_any_text()
     arguments = _parser().parse_args(argv)
     _set_up_logging(arguments.verbose)
     command: Callable[[argparse.Namespace], int] = arguments.command
@@ -81,10 +93,10 @@ def _execute(argv: Sequence[str] | None) -> int:
 def _set_up_logging(verbosity: int) -> None:
     level = {0: logging.WARNING, 1: logging.INFO}.get(verbosity, logging.DEBUG)
     logging.basicConfig(level=level, format="%(levelname)s %(name)s: %(message)s")
-    if level > logging.DEBUG:
-        # Both write the contents of messages into warnings and errors.
-        logging.getLogger("meshtastic").setLevel(logging.CRITICAL)
-        logging.getLogger("bleak").setLevel(logging.CRITICAL)
+    # Both write whole packets into their log, at every level: voice profiles, messages,
+    # channel keys and the private key of the radio. Nobody expects those in a bug report.
+    logging.getLogger("meshtastic").setLevel(logging.CRITICAL)
+    logging.getLogger("bleak").setLevel(logging.CRITICAL)
 
 
 # --- run ---------------------------------------------------------------------
@@ -206,6 +218,8 @@ def _voice_argument(arguments: argparse.Namespace, store: Any) -> VoiceProfile:
         return _profile_from_file(path, store, arguments.i_have_consent)
     if profile is None:
         raise AudioError(f"there is no file {path}")
+    if profile.model_id != store.model.id:
+        raise ProfileError(f"{path} is a profile of another voice model")
     return profile
 
 
@@ -375,7 +389,11 @@ def _require_consent(given: bool) -> None:
     print(_CONSENT)
     if not sys.stdin.isatty():
         raise ProfileError("consent has not been confirmed", "Confirm it with --i-have-consent.")
-    if input("Type 'yes' to continue: ").strip().lower() != "yes":
+    try:
+        answer = input("Type 'yes' to continue: ")
+    except EOFError:
+        answer = ""
+    if answer.strip().lower() != "yes":
         raise ProfileError("cancelled, nothing was stored")
 
 
@@ -509,7 +527,7 @@ def _parser() -> argparse.ArgumentParser:
         "--verbose",
         action="count",
         default=0,
-        help="log what happens; -vv also logs the contents of messages",
+        help="log what happens; -vv logs more details",
     )
     common.add_argument("--config", type=Path, metavar="FILE", help="use this configuration file")
 

@@ -124,7 +124,7 @@ When a node hears you for the first time, it asks for your voice and gets a sing
 | `-o FILE` | `say` | write a WAV file instead of playing |
 | `--i-have-consent` | `say`, `voice` | confirm consent without being asked, for scripts |
 | `--config FILE` | all | use another configuration file |
-| `-v`, `-vv` | all | log what happens; `-vv` includes the contents of messages |
+| `-v`, `-vv` | all | log what happens; `-vv` logs more details |
 
 Exit codes: 0 success, 1 failure, 2 wrong usage or configuration, 130 interrupted with Ctrl+C.
 
@@ -195,7 +195,7 @@ forbids commercial use. `models download` prints the license.
 - On Meshtastic's default channel everyone can read along, and node numbers can be forged. **A
   familiar voice does not prove who sent a message.**
 
-Message texts appear in the log only with `-vv`.
+The log contains neither message texts nor profiles nor keys, also not with `-vv`.
 
 ## Use as a library
 

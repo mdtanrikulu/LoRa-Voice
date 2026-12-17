@@ -67,6 +67,23 @@ def test_gate_judges_by_capture_time() -> None:
     assert gate.accepts(99.0, 100.0)
 
 
+def test_gate_remembers_the_playback_before_the_last_one() -> None:
+    """Audio of one message may be processed after the next one has begun."""
+    clock = Clock()
+    gate = HalfDuplexGate(clock)
+    with gate.playback():  # 100.0 to 102.0
+        clock.now = 102.0
+    clock.now = 103.0
+    with gate.playback():  # 103.0 to 104.0
+        assert not gate.accepts(100.5, 101.0), "recorded during the first message"
+        assert not gate.accepts(102.1, 102.9), "begins within the tail of the first one"
+        assert gate.accepts(102.3, 103.0), "recorded between the two"
+        clock.now = 104.0
+    assert not gate.accepts(100.5, 101.0)
+    assert gate.accepts(102.3, 103.0)
+    assert gate.accepts(104.3, 104.5)
+
+
 def test_gate_stays_closed_between_messages_in_quick_succession() -> None:
     clock = Clock()
     gate = HalfDuplexGate(clock)

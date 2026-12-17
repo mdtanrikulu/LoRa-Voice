@@ -127,6 +127,16 @@ def test_record(card: SoundCard) -> None:
     assert card.inputs[0].state == "closed"
 
 
+def test_record_returns_the_full_length(card: SoundCard, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The first block takes its time, and the end must not be cut off for it."""
+    start = InputStream.start
+    monkeypatch.setattr(
+        InputStream, "start", lambda self: threading.Timer(0.3, start, [self]).start()
+    )
+    samples, rate = record(0.15)
+    assert len(samples) >= 0.15 * rate
+
+
 def test_device_errors_are_explained(card: SoundCard) -> None:
     with pytest.raises(AudioError, match="no microphone matches 'USB'"):
         record(1, "USB")

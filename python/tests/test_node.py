@@ -94,6 +94,20 @@ def test_message_waits_ten_seconds_at_most_for_a_lost_voice(mesh: Mesh) -> None:
     assert bob.voices()[-1] == ANNS_VOICE, "the request was repeated after 300 s"
 
 
+def test_only_the_first_message_ever_waits(mesh: Mesh) -> None:
+    """Ordinary nodes never answer. They are asked again from time to time."""
+    ann, bob = pair(mesh)
+    mesh.is_lost = lambda transmission: transmission.port == CONTROL_PORT
+    sent = []
+    for _ in range(5):
+        sent.append(mesh.time.now())
+        ann.node.send("Hello.")
+        mesh.time.run(90_000)
+    waits = [said[0] - at for said, at in zip(bob.talker.said, sent, strict=True)]
+    assert waits == [0.5 + HOLD_SECONDS, 0.5, 0.5, 0.5, 0.5]
+    assert len(mesh.control()) == 5
+
+
 def test_lost_request(mesh: Mesh) -> None:
     ann, bob = pair(mesh)
     lose(mesh, 0)

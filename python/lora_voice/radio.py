@@ -5,8 +5,9 @@ from __future__ import annotations
 import contextlib
 import logging
 import threading
+import time
 from collections.abc import Callable
-from typing import Any, Final, Protocol
+from typing import Any, Final, Protocol, TypeAlias
 
 from .config import RadioConfig
 from .errors import RadioError
@@ -19,12 +20,18 @@ _TCP_PORT: Final = 4403
 _CONNECT_TIMEOUT: Final = 60
 _MAX_BACKOFF: Final = 60.0
 _CLOSE_TIMEOUT: Final = 2.0
+_TEXT_INTERVAL: Final = 2.5
+"""Seconds between two texts. Within 2 s of the last one, firmware refuses another."""
+_MAX_EARLY_PACKETS: Final = 256
 
 _TEXT_TOPIC: Final = "meshtastic.receive.text"
 _CONTROL_TOPIC: Final = "meshtastic.receive.data.PRIVATE_APP"
 _LOST_TOPIC: Final = "meshtastic.connection.lost"
 _NODE_TOPIC: Final = "meshtastic.node.updated"
 _NODE_INFO_TOPIC: Final = "meshtastic.receive.user"
+
+
+_PacketListener: TypeAlias = Callable[[dict[str, Any], Any], None]
 
 
 class RadioHandler(Protocol):
@@ -76,6 +83,11 @@ class MeshtasticRadio:
         # The library forgets a node's key when a NodeInfo without one arrives, and
         # anybody can send that. So nodes are only ever added here.
         self._nodes_with_key: set[int] = set()
+        self._next_text_at = 0.0
+        # Packets that arrive while a connection is being set up. The device hands over
+        # what it kept for us before the library says that it is ready.
+        self._early: list[tuple[_PacketListener, dict[str, Any], Any]] | None = None
+        self._early_lock = threading.Lock()
         self._lost = threading.Event()
         self._closing = threading.Event()
         self._thread = threading.Thread(
@@ -99,7 +111,16 @@ class MeshtasticRadio:
         self._thread.start()
 
     def send_text(self, text: str, to: int = BROADCAST) -> None:
-        self._send(text.encode(), to, TEXT_PORT, MAX_TEXT_BYTES)
+        """Send one message, after a pause if there was another one just before.
+
+        Not for use from several threads at the same time.
+        """
+        if self._closing.wait(max(0.0, self._next_text_at - time.monotonic())):
+            raise RadioError("the radio is closed")
+        try:
+            self._send(text.encode(), to, TEXT_PORT, MAX_TEXT_BYTES)
+        finally:
+            self._next_text_at = time.monotonic() + _TEXT_INTERVAL
 
     def send_packet(self, payload: bytes, to: int) -> None:
         if to == BROADCAST:
@@ -138,6 +159,15 @@ class MeshtasticRadio:
 
     def _attach(self) -> None:
         """Connect, unless the radio is closed meanwhile."""
+        with self._early_lock:
+            self._early = []
+        try:
+            self._connect_and_tell()
+        finally:
+            with self._early_lock:
+                self._early = None
+
+    def _connect_and_tell(self) -> None:
         interface = self._connect(self._config)
         try:
             _check_channel(interface, self._config.channel)
@@ -154,6 +184,28 @@ class MeshtasticRadio:
         self._interface = interface
         assert self._handler is not None
         self._handler.on_connected(local_node)
+        self._deliver_early_packets()
+
+    def _deliver_early_packets(self) -> None:
+        while True:
+            with self._early_lock:
+                packets, self._early = self._early, []
+                if not packets:
+                    # In the same step, or a packet could overtake one that waits.
+                    self._early = None
+                    return
+            for listener, packet, interface in packets:
+                listener(packet, interface)
+
+    def _keep_for_later(
+        self, listener: _PacketListener, packet: dict[str, Any], interface: Any
+    ) -> bool:
+        with self._early_lock:
+            if self._early is None:
+                return False
+            if len(self._early) < _MAX_EARLY_PACKETS:
+                self._early.append((listener, packet, interface))
+            return True
 
     def _check_still_connected(self) -> None:
         # Catches a device that vanished before its events could be received.
@@ -233,6 +285,14 @@ class MeshtasticRadio:
         )
 
     def _on_text(self, packet: dict[str, Any], interface: Any) -> None:
+        if not self._keep_for_later(self._handle_text, packet, interface):
+            self._handle_text(packet, interface)
+
+    def _on_control(self, packet: dict[str, Any], interface: Any) -> None:
+        if not self._keep_for_later(self._handle_control, packet, interface):
+            self._handle_control(packet, interface)
+
+    def _handle_text(self, packet: dict[str, Any], interface: Any) -> None:
         if self._handler is None or not self._is_for_us(packet, interface):
             return
         if packet["decoded"].get("emoji"):
@@ -244,7 +304,7 @@ class MeshtasticRadio:
             return
         self._handler.on_text(packet["from"], packet["to"], text)
 
-    def _on_control(self, packet: dict[str, Any], interface: Any) -> None:
+    def _handle_control(self, packet: dict[str, Any], interface: Any) -> None:
         if self._handler is None or not self._is_for_us(packet, interface):
             return
         sender = packet["from"]
@@ -277,10 +337,8 @@ def open_interface(config: RadioConfig) -> Any:
     """Connect to the device and wait until it has sent its configuration."""
     try:
         if config.connection == "tcp":
-            from meshtastic.tcp_interface import TCPInterface
-
             host, port = _parse_host(config.address)
-            return TCPInterface(host, portNumber=port, timeout=_CONNECT_TIMEOUT)
+            return _tcp_interface()(host, portNumber=port, timeout=_CONNECT_TIMEOUT)
         if config.connection == "ble":
             from meshtastic.ble_interface import BLEInterface
 
@@ -304,6 +362,22 @@ def open_interface(config: RadioConfig) -> Any:
             f"cannot connect to {target} ({config.connection}): {error or type(error).__name__}",
             "Check that the device is switched on and no other program is using it.",
         ) from error
+
+
+def _tcp_interface() -> Any:
+    from meshtastic.tcp_interface import TCPInterface
+
+    class OneConnection(TCPInterface):  # type: ignore[misc]
+        """Reports a broken connection, and leaves it to us to open a new one.
+
+        The library would reconnect on its own. Until that succeeds it discards what we
+        send, without an error, and cannot be closed.
+        """
+
+        def _reconnect(self) -> None:
+            raise ConnectionError("the device closed the connection")
+
+    return OneConnection
 
 
 def _find_port() -> str:

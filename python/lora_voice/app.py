@@ -48,7 +48,8 @@ class Application:
     """A running node with its threads.
 
     Pass ``voice`` and ``player`` to speak messages, and ``recogniser`` and
-    ``source`` to listen. :meth:`from_config` chooses the real ones.
+    ``source`` to listen. ``on_stop`` is called last, to free what was passed.
+    :meth:`from_config` chooses the real ones.
     """
 
     def __init__(
@@ -65,6 +66,7 @@ class Application:
         sharing: Sharing = "nobody",
         destination: int = BROADCAST,
         language: str = "en",
+        on_stop: Callable[[], None] = lambda: None,
     ) -> None:
         model = model or default_model()
         self._radio = radio
@@ -96,6 +98,7 @@ class Application:
             sharing=sharing,
             destination=destination,
         )
+        self._on_stop = on_stop
         self._listener: Listener | None = None
         self._source: AudioSource | None = None
         if recogniser and source:
@@ -122,19 +125,25 @@ class Application:
             voice = SpeechEngine(
                 store.path("backbone"), store.path("decoder"), threads=config.speak.threads
             )
-        return cls(
-            MeshtasticRadio(config.radio),
-            display,
-            model=store.model,
-            voice=voice,
-            player=player,
-            recogniser=recogniser,
-            source=source,
-            own_profile=_load_own_profile,
-            sharing=config.voice.sharing,
-            destination=config.radio.destination,
-            language=config.language,
-        )
+        free = voice.close if voice else lambda: None
+        try:
+            return cls(
+                MeshtasticRadio(config.radio),
+                display,
+                model=store.model,
+                voice=voice,
+                player=player,
+                recogniser=recogniser,
+                source=source,
+                own_profile=_load_own_profile,
+                sharing=config.voice.sharing,
+                destination=config.radio.destination,
+                language=config.language,
+                on_stop=free,
+            )
+        except BaseException:
+            free()
+            raise
 
     def start(self) -> None:
         """Connect to the radio and begin to listen."""
@@ -156,6 +165,7 @@ class Application:
         self._speaking.stop(_STOP_TIMEOUT)
         if self._listener:
             self._listener.close()
+        self._on_stop()
 
     def __enter__(self) -> Application:
         try:

@@ -34,6 +34,7 @@ logger = logging.getLogger(__name__)
 HOLD_SECONDS: Final = 10.0
 """How long a node's first message may wait for the node's voice (section 4.4)."""
 _MAX_HELD: Final = 8
+_MAX_KNOWN: Final = 1024
 
 
 @dataclass(frozen=True)
@@ -103,6 +104,8 @@ class Node:
         self._session = ProfileSession(0, model_id, sharing=sharing)
         self._own_profile = own_profile
         self._held: dict[int, list[str]] = {}
+        # A dictionary for its order: the oldest are forgotten first.
+        self._known: dict[int, None] = {}
         self._requests: dict[int, Outgoing] = {}
 
     def start(self) -> None:
@@ -162,16 +165,25 @@ class Node:
         now = self._loop.now()
         effects = self._session.on_text(sender, now, self._jitter())
         self._apply(effects)
+        is_first = self._is_first_message(sender)
         if sender in self._held:
             # Later messages wait behind the first one, to keep their order.
             self._held[sender].append(text)
             if len(self._held[sender]) >= _MAX_HELD:
                 self._release(sender)
-        elif effects.sends and self._session.is_first_request_pending(sender, now):
+        elif is_first and self._session.is_first_request_pending(sender, now):
             held = self._held[sender] = [text]
             self._loop.call_at(now + HOLD_SECONDS, partial(self._release, sender, held))
         else:
             self._speak(sender, text)
+
+    def _is_first_message(self, sender: int) -> bool:
+        if sender in self._known:
+            return False
+        self._known[sender] = None
+        if len(self._known) > _MAX_KNOWN:
+            del self._known[next(iter(self._known))]
+        return True
 
     def _receive_packet(self, sender: int, to: int, payload: bytes) -> None:
         now = self._loop.now()

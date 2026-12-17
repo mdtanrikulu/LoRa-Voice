@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import io
-import logging
 import os
 import signal
 import subprocess
@@ -13,7 +12,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from meshtastic_device import ANN, BOB, SimulatedDevice, mesh_packet
+from meshtastic_device import ANN, BOB, PRIVATE_KEY, SimulatedDevice, mesh_packet
 
 from lora_voice import __version__, paths
 from lora_voice.audio import Recording, Samples, read_audio, write_wav
@@ -243,12 +242,13 @@ def test_models_verify_names_what_is_missing(capsys: pytest.CaptureFixture[str])
     assert "small-streaming" not in capsys.readouterr().err
 
 
-def start(*arguments: str) -> subprocess.Popen[str]:
+def start(*arguments: str, **environment: str) -> subprocess.Popen[str]:
     return subprocess.Popen(
         [sys.executable, "-m", "lora_voice", *arguments],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
+        env=os.environ | environment,
     )
 
 
@@ -273,16 +273,54 @@ def test_run_until_stopped(device: SimulatedDevice, sent: signal.Signals, code: 
     assert "Traceback" not in errors
 
 
-def test_messages_are_logged_only_on_request() -> None:
-    """Both libraries below write the contents of packets into errors."""
-    root, meshtastic = logging.getLogger(), logging.getLogger("meshtastic")
-    before = root.level, root.handlers[:], meshtastic.level
+def test_log_has_neither_keys_nor_messages(device: SimulatedDevice) -> None:
+    """The library for the radio logs every packet and the private key of the device."""
+    process = start("send", "Meet me at noon", "-vv", "--connection", "tcp",
+                    "--address", device.address)  # fmt: skip
+    _, errors = process.communicate(timeout=WAIT)
+    assert process.returncode == 0
+    assert "sent 15 bytes" in errors
+    for secret in ("Meet me", "private_key", PRIVATE_KEY.decode()):
+        assert secret not in errors
+
+
+def test_characters_the_terminal_does_not_know(device: SimulatedDevice) -> None:
+    process = start("run", "--no-listen", "--no-speak", "--connection", "tcp",
+                    "--address", device.address, PYTHONIOENCODING="ascii")  # fmt: skip
+    assert process.stdout
+    watchdog = threading.Timer(WAIT, process.kill)
+    watchdog.start()
     try:
-        root.handlers.clear()
-        main(["models", "path", "-v"])
-        assert meshtastic.getEffectiveLevel() == logging.CRITICAL
+        while "Connected" not in (line := process.stdout.readline()):
+            assert line
+        device.deliver(mesh_packet(ANN, "Zoë is here".encode(), TEXT_PORT, to=BROADCAST))
+        while "is here" not in (line := process.stdout.readline()):
+            assert line
+        assert line.endswith("Ann !11111111: Zo? is here\n")
     finally:
-        root.level, root.handlers[:], meshtastic.level = before
+        watchdog.cancel()
+        process.kill()
+        process.communicate()
+
+
+def test_end_of_input_is_no_consent(
+    recording: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    terminal = io.StringIO("")
+    monkeypatch.setattr(terminal, "isatty", lambda: True)
+    monkeypatch.setattr(sys, "stdin", terminal)
+    assert main(["voice", "import", str(recording)]) == 1
+    assert "nothing was stored" in capsys.readouterr().err
+
+
+def test_profile_of_another_model_is_refused(
+    engine: list[Any], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "other.lvp"
+    save_profile(path, VoiceProfile(0x8000, PROFILE.scale, PROFILE.values))
+    assert main(["say", "Hello", "--voice", str(path)]) == 1
+    assert "another voice model" in capsys.readouterr().err
+    assert engine == []
 
 
 @pytest.mark.skipif(os.name != "posix", reason="uses pipes of a shell")
