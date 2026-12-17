@@ -1,0 +1,123 @@
+{
+  "protocol_version": 1,
+  "header_size": 13,
+  "max_payload_size": 220,
+  "header_format": "<BBIBBHHB",
+  "crc_algorithm": "crc_hqx (CRC-CCITT) with initial value 0",
+  "byte_order": "little-endian",
+  "vectors": [
+    {
+      "name": "empty_ack",
+      "description": "ACK packet with no payload",
+      "input": {
+        "version": 1,
+        "msg_type": 4,
+        "transfer_id": 42,
+        "seq_num": 0,
+        "total_chunks": 0,
+        "payload_hex": ""
+      },
+      "expected_bytes_hex": "01042a00000000000000000000",
+      "expected_length": 13
+    },
+    {
+      "name": "chunk_hello",
+      "description": "LATENT_CHUNK with ASCII payload \"Hello\"",
+      "input": {
+        "version": 1,
+        "msg_type": 2,
+        "transfer_id": 3735928559,
+        "seq_num": 3,
+        "total_chunks": 10,
+        "payload_hex": "48656c6c6f"
+      },
+      "expected_bytes_hex": "0102efbeadde030a0500d6cb0048656c6c6f",
+      "expected_length": 18,
+      "expected_crc16": 52182
+    },
+    {
+      "name": "nack_seq5",
+      "description": "NACK requesting retransmit of sequence 5",
+      "input": {
+        "version": 1,
+        "msg_type": 5,
+        "transfer_id": 1000,
+        "seq_num": 5,
+        "total_chunks": 0,
+        "payload_hex": ""
+      },
+      "expected_bytes_hex": "0105e803000005000000000000",
+      "expected_length": 13
+    },
+    {
+      "name": "start_metadata",
+      "description": "LATENT_START metadata header (8 bytes)",
+      "input": {
+        "num_codebooks": 10,
+        "num_frames": 210,
+        "vocab_size": 160,
+        "frame_rate_hz": 21
+      },
+      "expected_bytes_hex": "0a00d200a0001500",
+      "decoded": {
+        "num_codebooks": 10,
+        "num_frames": 210,
+        "vocab_size": 160,
+        "frame_rate_hz": 21
+      }
+    },
+    {
+      "name": "crc_valid",
+      "description": "CRC-16 (crc_hqx with init=0) of sequential bytes 0x00..0x13",
+      "input": {
+        "payload_hex": "000102030405060708090a0b0c0d0e0f10111213"
+      },
+      "expected_crc16": 44236
+    },
+    {
+      "name": "crc_corrupted",
+      "description": "same payload with byte 5 flipped — CRC must differ",
+      "input": {
+        "payload_hex": "0001020304fa060708090a0b0c0d0e0f10111213"
+      },
+      "expected_crc16": 24219,
+      "must_differ_from": "crc_valid"
+    },
+    {
+      "name": "full_transfer_10x21",
+      "description": "complete chunked transfer of 10 codebooks x 21 frames (seed=42)",
+      "input": {
+        "tokens_flat_hex": "665f3d5c03620e952e6a6347994199142c98662779182272412797194a910e55917557746d556399679224973e44829506450534700e01034c571a9d44255b3681093300148c2e930114992e44139e4d394d959c157056861801936e586b05308d4a57863a649c495d6623470b4a0a485d0e963b007431174a018b4e9e321d336b07613683043f7b977d77822c0b0d25320f889b862814782b48537338101155650383295822343b330d33902062082b4d595d1604340a0119811b3b53295b3d6e705b3d1f289c7e07434c0822612c38508c",
+        "shape": [10, 21],
+        "transfer_id": 305419896,
+        "num_codebooks": 10,
+        "vocab_size": 160,
+        "frame_rate_hz": 21
+      },
+      "expected_packet_count": 1,
+      "packets": [
+        {
+          "seq_num": 0,
+          "msg_type": 3,
+          "payload_length": 218,
+          "bytes_hex": "0103785634120001da003761000a001500a0001500665f3d5c03620e952e6a6347994199142c98662779182272412797194a910e55917557746d556399679224973e44829506450534700e01034c571a9d44255b3681093300148c2e930114992e44139e4d394d959c157056861801936e586b05308d4a57863a649c495d6623470b4a0a485d0e963b007431174a018b4e9e321d336b07613683043f7b977d77822c0b0d25320f889b862814782b48537338101155650383295822343b330d33902062082b4d595d1604340a0119811b3b53295b3d6e705b3d1f289c7e07434c0822612c38508c"
+        }
+      ]
+    },
+    {
+      "name": "max_payload",
+      "description": "packet with maximum payload size (220 bytes)",
+      "input": {
+        "version": 1,
+        "msg_type": 2,
+        "transfer_id": 99,
+        "seq_num": 0,
+        "total_chunks": 1,
+        "payload_hex": "abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab"
+      },
+      "expected_bytes_hex": "0102630000000001dc004aa400abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab",
+      "expected_length": 233,
+      "expected_crc16": 42058
+    }
+  ]
+}

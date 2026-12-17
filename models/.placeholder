@@ -1,2 +1,2 @@
-Place to store models.
-Auto download from hugface.co.
+Place your voice cloning reference audio here as voice.wav.
+Used by --reference-audio (default: ./models/voice.wav).
