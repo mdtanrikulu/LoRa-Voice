@@ -1,0 +1,61 @@
+[versions]
+compileSdk = "37"
+compileSdkMinor = "2"
+# Raise only after testing the behaviour changes of the new level on a phone.
+targetSdk = "36"
+minSdk = "26"
+jvmTarget = "17"
+ndk = "29.0.14206865"
+cmake = "3.31.6"
+
+agp = "9.5.3"
+kotlin = "2.5.0"
+spotless = "8.9.0"
+ktlint = "1.8.0"
+
+activity = "1.13.0"
+annotation = "1.11.0"
+composeBom = "2026.12.00"
+core = "1.19.1"
+coroutines = "1.11.0"
+datastore = "1.3.0"
+icu4j = "79.1"
+junit = "4.13.2"
+lifecycle = "2.11.1"
+meshtastic = "0.9.1"
+moonshine = "0.1.6"
+navigation = "2.10.2"
+robolectric = "4.18.1"
+serialization = "1.13.0"
+
+[libraries]
+gradlePlugin-android = { module = "com.android.tools.build:gradle", version.ref = "agp" }
+gradlePlugin-kotlin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+gradlePlugin-compose = { module = "org.jetbrains.kotlin:compose-compiler-gradle-plugin", version.ref = "kotlin" }
+
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
+androidx-annotation = { module = "androidx.annotation:annotation", version.ref = "annotation" }
+androidx-core = { module = "androidx.core:core-ktx", version.ref = "core" }
+androidx-datastore = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
+androidx-lifecycle-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+androidx-lifecycle-viewmodel = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigation" }
+compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
+compose-material3 = { module = "androidx.compose.material3:material3" }
+compose-ui = { module = "androidx.compose.ui:ui" }
+icu4j = { module = "com.ibm.icu:icu4j", version.ref = "icu4j" }
+junit = { module = "junit:junit", version.ref = "junit" }
+kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
+kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+meshtastic-core = { module = "org.meshtastic:sdk-core", version.ref = "meshtastic" }
+meshtastic-testing = { module = "org.meshtastic:sdk-testing", version.ref = "meshtastic" }
+meshtastic-transport-ble = { module = "org.meshtastic:sdk-transport-ble", version.ref = "meshtastic" }
+moonshine = { module = "ai.moonshine:moonshine-voice", version.ref = "moonshine" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+
+[plugins]
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }

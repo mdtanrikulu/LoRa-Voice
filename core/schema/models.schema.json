@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LoRa-Voice voice models",
+  "description": "Registry of voice models with pinned files.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "models"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "models": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "description",
+          "dimension",
+          "normalise",
+          "license",
+          "homepage",
+          "engine_commit",
+          "neutral_voice",
+          "files"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32767
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9.-]+$"
+          },
+          "description": {
+            "type": "string"
+          },
+          "dimension": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 203
+          },
+          "normalise": {
+            "type": "boolean"
+          },
+          "license": {
+            "type": "string"
+          },
+          "homepage": {
+            "type": "string",
+            "format": "uri"
+          },
+          "engine_commit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "neutral_voice": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "license",
+              "packet_hex"
+            ],
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "license": {
+                "type": "string"
+              },
+              "packet_hex": {
+                "type": "string",
+                "pattern": "^([0-9a-f]{2})*$"
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "role",
+                "name",
+                "url",
+                "size",
+                "sha256"
+              ],
+              "properties": {
+                "role": {
+                  "enum": [
+                    "backbone",
+                    "decoder",
+                    "speaker-encoder"
+                  ]
+                },
+                "name": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9._-]+$"
+                },
+                "url": {
+                  "type": "string",
+                  "pattern": "^https://"
+                },
+                "size": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^([0-9a-f]{2}){32}$"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,44 +1,42 @@
 plugins {
-    id("com.android.library")
-    id("org.jetbrains.kotlin.android")
+    id("loravoice.android-library")
 }
 
 android {
     namespace = "com.loravoice.tts"
-    compileSdk = 35
+    ndkVersion = libs.versions.ndk.get()
+    buildFeatures.buildConfig = true
 
     defaultConfig {
-        minSdk = 26
-
-        ndk {
-            abiFilters += listOf("arm64-v8a")
-        }
-
-        externalNativeBuild {
-            cmake {
-                cppFlags += "-std=c++17"
-                arguments += "-DANDROID_STL=c++_shared"
+        consumerProguardFiles("consumer-rules.pro")
+        ndk.abiFilters += "arm64-v8a"
+        externalNativeBuild.cmake {
+            targets += "loravoice_tts"
+            // An unoptimised engine is far too slow to speak, so debug builds of the app use an optimised one too.
+            arguments += listOf("-DCMAKE_BUILD_TYPE=RelWithDebInfo", "-DANDROID_STL=c++_static")
+            providers.gradleProperty("loravoice.zonos3SourceDir").orNull?.let {
+                arguments += "-DZONOS3_SOURCE_DIR=$it"
             }
         }
     }
 
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
-        }
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlinOptions {
-        jvmTarget = "17"
+    externalNativeBuild.cmake {
+        path = rootDir.resolve("../native/CMakeLists.txt")
+        version = libs.versions.cmake.get()
     }
 }
 
+tasks.withType<Test>().configureEach {
+    // See NativeEngineTest. Without these the test is skipped.
+    for (name in listOf("LORAVOICE_JNI_DIR", "LORAVOICE_MODELS_DIR")) {
+        val value = providers.environmentVariable(name)
+        inputs.property(name, value).optional(true)
+        value.orNull?.let { systemProperty(name, it) }
+    }
+    providers.environmentVariable("LORAVOICE_JNI_DIR").orNull?.let { systemProperty("java.library.path", it) }
+}
+
 dependencies {
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
+    api(libs.kotlinx.coroutines.core)
+    testImplementation(libs.icu4j)
 }

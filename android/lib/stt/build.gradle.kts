@@ -1,27 +1,20 @@
 plugins {
-    id("com.android.library")
-    id("org.jetbrains.kotlin.android")
+    id("loravoice.android-library")
 }
 
 android {
     namespace = "com.loravoice.stt"
-    compileSdk = 35
-
-    defaultConfig {
-        minSdk = 26
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlinOptions {
-        jvmTarget = "17"
-    }
+    defaultConfig.consumerProguardFiles("consumer-rules.pro")
 }
 
 dependencies {
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    api(libs.kotlinx.coroutines.core)
+    implementation(libs.androidx.annotation)
+    implementation(libs.moonshine) {
+        // Used only by Moonshine's own downloader and its sample user interface. Leaving them out keeps network code
+        // and a set of permissions out of the app.
+        exclude(group = "com.squareup.okhttp3")
+        exclude(group = "androidx.work")
+        exclude(group = "com.google.android.material")
+    }
 }

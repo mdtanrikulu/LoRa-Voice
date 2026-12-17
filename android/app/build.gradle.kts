@@ -1,49 +1,55 @@
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
+    id("loravoice.android-application")
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
     namespace = "com.loravoice.app"
-    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.loravoice.app"
-        minSdk = 26
-        targetSdk = 35
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "2.0.0"
+        // The speech engine exists for 64-bit ARM only. Without this the app would install elsewhere and not speak.
+        ndk.abiFilters += "arm64-v8a"
     }
+
+    buildFeatures.buildConfig = true
 
     buildTypes {
         release {
             isMinifyEnabled = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
+}
 
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
+val modelRegistry = tasks.register<GenerateModelRegistry>("generateModelRegistry") {
+    registry = rootDir.resolve("../core/models.json")
+}
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
+androidComponents.onVariants { variant ->
+    variant.sources.assets?.addGeneratedSourceDirectory(modelRegistry, GenerateModelRegistry::assets)
 }
 
 dependencies {
     implementation(project(":lib:protocol"))
+    implementation(project(":lib:radio"))
     implementation(project(":lib:stt"))
     implementation(project(":lib:tts"))
-    implementation(project(":lib:transport"))
 
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("androidx.activity:activity-ktx:1.9.3")
-    implementation("com.google.android.material:material:1.12.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation(platform(libs.compose.bom))
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.core)
+    implementation(libs.androidx.datastore)
+    implementation(libs.androidx.lifecycle.compose)
+    implementation(libs.androidx.lifecycle.viewmodel)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.ui)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.serialization.json)
+
+    testImplementation(libs.robolectric)
 }

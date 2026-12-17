@@ -1,4 +1,151 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">LoRa Voice</string>
+    <string name="app_name">LoRa-Voice</string>
+
+    <string name="action_back">Back</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_close">Close</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_skip">Not now</string>
+    <string name="action_start">Start</string>
+    <string name="action_stop">Stop</string>
+    <string name="action_retry">Try again</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_allow">Allow</string>
+    <string name="action_settings">Settings</string>
+
+    <!-- Main screen -->
+    <string name="radio_none">No radio chosen</string>
+    <string name="radio_unnamed">Radio without a name</string>
+    <string name="radio_choose">Choose radio</string>
+    <string name="radio_change">Change</string>
+    <string name="radio_dialog_title">Radios nearby</string>
+    <string name="radio_scanning">Looking for Meshtastic radios. Switch yours on and keep it close.</string>
+    <string name="radio_scan_failed">Cannot look for radios. Switch Bluetooth on and allow this app to use it.</string>
+    <string name="radio_signal">Signal %1$d dBm</string>
+
+    <string name="status_stopped">Stopped</string>
+    <string name="status_starting">Starting. Loading the models takes a moment.</string>
+    <string name="status_radio_connecting">Connecting to the radio</string>
+    <string name="status_radio_reconnecting">Connection to the radio lost. Trying again.</string>
+    <string name="status_radio_firmware">The firmware of the radio is too old. Update it with the Meshtastic app or web flasher.</string>
+    <string name="status_radio_unreachable">The radio does not answer. Check that it is on and near, and that no other app is connected to it.</string>
+    <string name="status_connected">Connected</string>
+    <string name="status_listening">Listening. Speak, and it will be sent.</string>
+    <string name="status_muted">Microphone off</string>
+    <string name="status_microphone_starting">Preparing the microphone</string>
+    <string name="status_no_microphone">The microphone is not allowed. You can type.</string>
+    <string name="status_speaking">Speaking a message of %1$s</string>
+    <string name="status_blocked">Another app or a call is using the sound. Messages will be spoken afterwards.</string>
+    <string name="status_heard">You: %1$s</string>
+    <string name="status_cannot_speak">This phone cannot speak messages. Its processor lacks instructions that the voice needs. Sending and reading work.</string>
+    <string name="problem_listening">The microphone or speech recognition does not work right now.</string>
+    <string name="problem_speaking">The last message could not be spoken.</string>
+    <string name="problem_no_radio">Choose a radio first.</string>
+    <string name="problem_models_missing">The voice model is not installed. Get it in the settings.</string>
+    <string name="problem_engine">The voice model could not be loaded. Close other apps and try again.</string>
+
+    <string name="microphone_mute">Switch microphone off</string>
+    <string name="microphone_unmute">Switch microphone on</string>
+    <string name="message_hint">Message to everyone on the channel</string>
+    <string name="message_send">Send</string>
+    <string name="messages_empty">Messages appear here. They are not stored.</string>
+    <string name="message_from_me">You</string>
+    <string name="message_sending">Sending</string>
+    <string name="message_heard">Heard by another node</string>
+    <string name="message_not_confirmed">Not confirmed</string>
+    <string name="message_unspoken">Not spoken</string>
+    <string name="voice_is_no_proof">A familiar voice or name does not prove who sent a message.</string>
+
+    <!-- Setup -->
+    <string name="setup_permissions_title">Talk over LoRa</string>
+    <string name="setup_permissions_text">LoRa-Voice turns what you say into text, sends it with your Meshtastic radio, and speaks what others send. Everything happens on this phone.</string>
+    <string name="permission_bluetooth">Bluetooth</string>
+    <string name="permission_bluetooth_why">To find your radio and talk to it. The app cannot work without this.</string>
+    <string name="permission_location">Location</string>
+    <string name="permission_location_why">This version of Android requires it to find Bluetooth devices. The app does not use your location. Without it, no radio can be found.</string>
+    <string name="permission_microphone">Microphone</string>
+    <string name="permission_microphone_why">To hear what you want to send, also while the screen is off, until you press Stop. Without it you can type.</string>
+    <string name="permission_notifications">Notifications</string>
+    <string name="permission_notifications_why">To show while the app is listening, with a button to stop it.</string>
+    <string name="permission_granted">Allowed</string>
+    <string name="permission_in_settings">If no question appears, allow it in the Android settings of this app.</string>
+    <string name="permission_open_settings">Android settings</string>
+
+    <string name="setup_models_title">Get the models</string>
+    <string name="setup_models_text">Speech recognition and voices need model files. Download them once, or choose files that you copied to this phone. After that the app needs no internet.</string>
+
+    <string name="setup_voice_title">Your voice</string>
+
+    <!-- Models -->
+    <string name="models_voice">Voices</string>
+    <string name="models_hearing">Speech recognition, %1$s</string>
+    <string name="models_installed">Installed, %1$s</string>
+    <string name="models_missing">Not installed, %1$s</string>
+    <string name="models_not_usable">This phone cannot use it</string>
+    <string name="models_download">Download %1$s</string>
+    <string name="models_import">Choose files</string>
+    <string name="models_importing">Checking files</string>
+    <string name="models_downloading">Downloading, %1$d %%</string>
+    <string name="models_data_warning">Use Wi-Fi if you pay for mobile data.</string>
+    <plurals name="models_imported">
+        <item quantity="one">%1$d file installed</item>
+        <item quantity="other">%1$d files installed</item>
+    </plurals>
+    <plurals name="models_not_recognised">
+        <item quantity="one">%1$d file is not one of the models this app uses</item>
+        <item quantity="other">%1$d files are not models this app uses</item>
+    </plurals>
+    <string name="models_error_space">Not enough free space on this phone.</string>
+    <string name="models_error_network">The download was interrupted. Trying again continues where it stopped.</string>
+    <string name="models_error_content">The server sent a wrong file. It was deleted.</string>
+    <string name="models_error_storage">A file could not be read or stored.</string>
+
+    <!-- Own voice -->
+    <string name="voice_intro">Others can hear your messages in your voice. For that, record yourself. Length of the recording in seconds: %1$d to %2$d. The app turns the recording into a small voice profile and forgets the recording.</string>
+    <string name="voice_risk">Whoever receives the profile can make a machine say anything in your voice. You cannot reliably take it back. Nobody gets it until you choose so in the settings.</string>
+    <string name="voice_consent">This is my own voice, and I agree that a voice profile is made from it and stored on this phone.</string>
+    <string name="voice_read_aloud">Speak normally in a quiet place, for example by describing your day. The words do not matter.</string>
+    <string name="voice_record">Record</string>
+    <string name="voice_record_again">Record again</string>
+    <string name="voice_finish">Finish</string>
+    <string name="voice_recording">Recording</string>
+    <string name="voice_seconds">Seconds recorded: %1$d. Needed: %2$d</string>
+    <string name="voice_computing">Making the voice profile</string>
+    <string name="voice_exists">Your voice profile is stored on this phone.</string>
+    <string name="voice_none">You have no voice profile. Others hear your messages in a neutral voice.</string>
+    <string name="voice_delete">Delete my voice</string>
+    <string name="voice_delete_question">Delete your voice profile from this phone? Nodes that already have it learn of this only when they ask again, after a day or more, and a modified node can keep it for ever.</string>
+    <string name="voice_error_short">That was too short.</string>
+    <string name="voice_error_microphone">The microphone does not work or is not allowed.</string>
+    <string name="voice_error_failed">No voice profile could be made. Try again in a quiet place.</string>
+    <string name="voice_error_storage">The voice profile could not be stored or deleted.</string>
+    <string name="voice_needs_model">This needs the voice model. Install it first.</string>
+    <string name="voice_not_supported">This phone cannot make voice profiles.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_language">Language you speak</string>
+    <string name="settings_language_why">Also used to read out numbers in messages.</string>
+    <string name="settings_channel">Channel</string>
+    <string name="settings_channel_why">Messages are sent and received on this channel of the radio. Set channels up with the Meshtastic app.</string>
+    <string name="settings_channel_number">Channel %1$d</string>
+    <string name="settings_channel_primary">Primary channel</string>
+    <string name="settings_sharing">Who may have your voice</string>
+    <string name="settings_sharing_nobody">Nobody</string>
+    <string name="settings_sharing_everyone">Everyone who hears you</string>
+    <string name="settings_sharing_chosen">Only nodes I choose</string>
+    <string name="settings_sharing_no_nodes">Nodes appear here when the radio is connected and knows them.</string>
+    <string name="settings_models">Models</string>
+    <string name="settings_about">About</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_license">Free software under the GNU General Public License, version 3 or later.</string>
+
+    <!-- Notifications -->
+    <string name="notification_channel_node">Voice node</string>
+    <string name="notification_channel_download">Model download</string>
+    <string name="notification_node_title">LoRa-Voice is on</string>
+    <string name="notification_running">Receiving messages</string>
+    <string name="notification_muted">Microphone off</string>
+    <string name="notification_download_title">Downloading models</string>
 </resources>

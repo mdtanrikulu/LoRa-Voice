@@ -1,0 +1,442 @@
+[
+  {
+    "language": "en",
+    "name": "small-streaming-en",
+    "size_class": "SMALL",
+    "files": [
+      {
+        "name": "adapter.ort",
+        "url": "https://download.moonshine.ai/model/small-streaming-en/quantized_26_11_02/adapter.ort",
+        "size": 2870320,
+        "sha256": "100d4806a3ba19b739fa9ae5c952e4d5267983090eea4a085e08d3e0bfd6875b"
+      },
+      {
+        "name": "cross_kv.ort",
+        "url": "https://download.moonshine.ai/model/small-streaming-en/quantized_26_11_02/cross_kv.ort",
+        "size": 5356496,
+        "sha256": "aa0ed033b7065ef744c36dce00228c708b43f2f2410e8ec782a960105c8595f7"
+      },
+      {
+        "name": "decoder_kv.ort",
+        "url": "https://download.moonshine.ai/model/small-streaming-en/quantized_26_11_02/decoder_kv.ort",
+        "size": 82043616,
+        "sha256": "e4fae3869851b861177b5e1619c77ec9262365b2747ec322298d11753e88b38d"
+      },
+      {
+        "name": "encoder.ort",
+        "url": "https://download.moonshine.ai/model/small-streaming-en/quantized_26_11_02/encoder.ort",
+        "size": 44148536,
+        "sha256": "f61486dc7b017cee99196366dcc977a173f45f2f387b0b7977695d0f0565d234"
+      },
+      {
+        "name": "frontend.model.ort",
+        "url": "https://download.moonshine.ai/model/small-streaming-en/quantized_26_11_02/frontend.model.ort",
+        "size": 26992,
+        "sha256": "4a8d5ef7e99a5e3011dbf09ffac4176056587f2aec20f885d606b9f55fbed408"
+      },
+      {
+        "name": "frontend.weights.ort",
+        "url": "https://download.moonshine.ai/model/small-streaming-en/quantized_26_11_02/frontend.weights.ort",
+        "size": 7769416,
+        "sha256": "5379f3dfebe849c6cbacf84f0aa7441956f9572efe1720d44aa267e7dff93056"
+      },
+      {
+        "name": "streaming_config.json",
+        "url": "https://download.moonshine.ai/model/small-streaming-en/quantized_26_11_02/streaming_config.json",
+        "size": 512,
+        "sha256": "26f02b6afb22d60871a5efd85c3d38e569cc0ddb6c5eb6e93d3260152ae8a47a"
+      },
+      {
+        "name": "tokenizer.bin",
+        "url": "https://download.moonshine.ai/model/small-streaming-en/quantized_26_11_02/tokenizer.bin",
+        "size": 249974,
+        "sha256": "6884b35fd6377d4c4d32336a0bc152f36b64d1e45b6503683cdc238250a8472d"
+      }
+    ]
+  },
+  {
+    "language": "de",
+    "name": "small-streaming-de",
+    "size_class": "SMALL",
+    "files": [
+      {
+        "name": "adapter.ort",
+        "url": "https://download.moonshine.ai/model/small-streaming-de/quantized_26_08_24/adapter.ort",
+        "size": 2869296,
+        "sha256": "be438a3eb12ba3697a9e474d20f899e52d8e27b43a6fc4c4c809d2a099646744"
+      },
+      {
+        "name": "cross_kv.ort",
+        "url": "https://download.moonshine.ai/model/small-streaming-de/quantized_26_08_24/cross_kv.ort",
+        "size": 5358752,
+        "sha256": "0c329cbf001bebbb9e34835e95676b9eb29e010405da46f65af511b8da16620e"
+      },
+      {
+        "name": "decoder_kv.ort",
+        "url": "https://download.moonshine.ai/model/small-streaming-de/quantized_26_08_24/decoder_kv.ort",
+        "size": 61314512,
+        "sha256": "7da8ac9a1da2a486158ccde88c756fd876bf7f11ef1c2ba14b80e8edcd30028c"
+      },
+      {
+        "name": "encoder.ort",
+        "url": "https://download.moonshine.ai/model/small-streaming-de/quantized_26_08_24/encoder.ort",
+        "size": 44358376,
+        "sha256": "f31ef482f940e23af87906aeec986bf2e0a4862cad577bbc745264caab5a1858"
+      },
+      {
+        "name": "frontend.model.ort",
+        "url": "https://download.moonshine.ai/model/small-streaming-de/quantized_26_08_24/frontend.model.ort",
+        "size": 26776,
+        "sha256": "a93453223d93aa41d21691568cde3a01125fe00710a5f7004a825e1a322d3025"
+      },
+      {
+        "name": "frontend.weights.ort",
+        "url": "https://download.moonshine.ai/model/small-streaming-de/quantized_26_08_24/frontend.weights.ort",
+        "size": 7769280,
+        "sha256": "8b417e2e0ee762e34d7163d24383823bb8bd1d037fb6966c32b3f86a3de4961f"
+      },
+      {
+        "name": "streaming_config.json",
+        "url": "https://download.moonshine.ai/model/small-streaming-de/quantized_26_08_24/streaming_config.json",
+        "size": 512,
+        "sha256": "12d16c7f5ea6734d197b79baf47914ea7e996d6fca8d303a19aca10d0617cecc"
+      },
+      {
+        "name": "tokenizer.bin",
+        "url": "https://download.moonshine.ai/model/small-streaming-de/quantized_26_08_24/tokenizer.bin",
+        "size": 103319,
+        "sha256": "5725ad3771a1339802f8cebeda0fa8f7723f5282b1ee726c2544774d7399b9a7"
+      }
+    ]
+  },
+  {
+    "language": "es",
+    "name": "small-streaming-es",
+    "size_class": "SMALL",
+    "files": [
+      {
+        "name": "adapter.ort",
+        "url": "https://download.moonshine.ai/model/small-streaming-es/quantized_26_08_24/adapter.ort",
+        "size": 2869296,
+        "sha256": "04b54114c8aab534222922640f7ca0882948ff9f6ed76777f6e184e55a8e8b15"
+      },
+      {
+        "name": "cross_kv.ort",
+        "url": "https://download.moonshine.ai/model/small-streaming-es/quantized_26_08_24/cross_kv.ort",
+        "size": 5358752,
+        "sha256": "4bfd0a641d72ccdae22751f86bbb2e25ff70c1fba4f81213f2415a1accff9618"
+      },
+      {
+        "name": "decoder_kv.ort",
+        "url": "https://download.moonshine.ai/model/small-streaming-es/quantized_26_08_24/decoder_kv.ort",
+        "size": 61314512,
+        "sha256": "5b77c3d6baf801ef925a5bc54d7eb3db0c35ebbb86f8eaf5390d7f5bb42fef37"
+      },
+      {
+        "name": "encoder.ort",
+        "url": "https://download.moonshine.ai/model/small-streaming-es/quantized_26_08_24/encoder.ort",
+        "size": 44358376,
+        "sha256": "a9b8d6d5d9348d0e319cceffdb0196ef622df8e4e9f3fb4797dcd8dfafd50857"
+      },
+      {
+        "name": "frontend.model.ort",
+        "url": "https://download.moonshine.ai/model/small-streaming-es/quantized_26_08_24/frontend.model.ort",
+        "size": 26776,
+        "sha256": "69c76287f49db365aa278d4908ec450e69ca1b4bfb7e836159d963d623ee0c13"
+      },
+      {
+        "name": "frontend.weights.ort",
+        "url": "https://download.moonshine.ai/model/small-streaming-es/quantized_26_08_24/frontend.weights.ort",
+        "size": 7769280,
+        "sha256": "2f5a0eb5f3004c9447810d74274a352746319a32144e31d95ef410f425b84dda"
+      },
+      {
+        "name": "streaming_config.json",
+        "url": "https://download.moonshine.ai/model/small-streaming-es/quantized_26_08_24/streaming_config.json",
+        "size": 512,
+        "sha256": "12d16c7f5ea6734d197b79baf47914ea7e996d6fca8d303a19aca10d0617cecc"
+      },
+      {
+        "name": "tokenizer.bin",
+        "url": "https://download.moonshine.ai/model/small-streaming-es/quantized_26_08_24/tokenizer.bin",
+        "size": 102888,
+        "sha256": "5fbb7d4314dcb18e03c5f975609e4a4cd572b22b01d2b2accb1b3e6830696f36"
+      }
+    ]
+  },
+  {
+    "language": "ja",
+    "name": "small-streaming-ja",
+    "size_class": "SMALL",
+    "files": [
+      {
+        "name": "adapter.ort",
+        "url": "https://download.moonshine.ai/model/small-streaming-ja/quantized_26_08_23/adapter.ort",
+        "size": 2869296,
+        "sha256": "edcf20b9d0bc0a92bc0ddf37d8b96599de35a6cbee970368ed74c774b055e546"
+      },
+      {
+        "name": "cross_kv.ort",
+        "url": "https://download.moonshine.ai/model/small-streaming-ja/quantized_26_08_23/cross_kv.ort",
+        "size": 5358752,
+        "sha256": "fbd18ec7b9514391d7121f4d4abec1be05a60e94a0f174061428380bf772c3e7"
+      },
+      {
+        "name": "decoder_kv.ort",
+        "url": "https://download.moonshine.ai/model/small-streaming-ja/quantized_26_08_23/decoder_kv.ort",
+        "size": 61314512,
+        "sha256": "1246d81eeb96df05d0163dcd48ce271a061b01aa3aea047239fbde22485248be"
+      },
+      {
+        "name": "encoder.ort",
+        "url": "https://download.moonshine.ai/model/small-streaming-ja/quantized_26_08_23/encoder.ort",
+        "size": 44358376,
+        "sha256": "1da7cc82cb91d30ad9dc4e338fb80e7a2336b2c8ad634b826419222698fbe3a5"
+      },
+      {
+        "name": "frontend.model.ort",
+        "url": "https://download.moonshine.ai/model/small-streaming-ja/quantized_26_08_23/frontend.model.ort",
+        "size": 31208,
+        "sha256": "de65092295f011a39ee569f03d073e3564d94252efd74ebde16d720bcc43e38b"
+      },
+      {
+        "name": "frontend.weights.ort",
+        "url": "https://download.moonshine.ai/model/small-streaming-ja/quantized_26_08_23/frontend.weights.ort",
+        "size": 7769288,
+        "sha256": "4e89578a495a6c4dd5632e7acaf2fc38841e6831738c2702ef10f873125a14ec"
+      },
+      {
+        "name": "streaming_config.json",
+        "url": "https://download.moonshine.ai/model/small-streaming-ja/quantized_26_08_23/streaming_config.json",
+        "size": 512,
+        "sha256": "12d16c7f5ea6734d197b79baf47914ea7e996d6fca8d303a19aca10d0617cecc"
+      },
+      {
+        "name": "tokenizer.bin",
+        "url": "https://download.moonshine.ai/model/small-streaming-ja/quantized_26_08_23/tokenizer.bin",
+        "size": 101836,
+        "sha256": "9f2599f20c3a9b03d79dbe122e443647c6589ce8e5c73e65e5c5d6f73485d5de"
+      }
+    ]
+  },
+  {
+    "language": "ar",
+    "name": "tiny-streaming-ar",
+    "size_class": "TINY",
+    "files": [
+      {
+        "name": "adapter.ort",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-ar/quantized_26_08_24/adapter.ort",
+        "size": 1318472,
+        "sha256": "9c1278a338b4ff268fc5741be01446d56ca9cba9ff5f4a75c5e1b2c2e2739361"
+      },
+      {
+        "name": "cross_kv.ort",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-ar/quantized_26_08_24/cross_kv.ort",
+        "size": 1288120,
+        "sha256": "e317af289233894f49da429d4561150c2f61ca86c1b9ca91c6edd3fb4fdeecb5"
+      },
+      {
+        "name": "decoder_kv.ort",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-ar/quantized_26_08_24/decoder_kv.ort",
+        "size": 19717336,
+        "sha256": "5c9a2bf2d9fc543fd4596b3ab4ab8d09f791aac5682eb1379fd8d59e34237db0"
+      },
+      {
+        "name": "encoder.ort",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-ar/quantized_26_08_24/encoder.ort",
+        "size": 7772792,
+        "sha256": "6785ca9932d59265375249a8f3bc62f8333fb4dee6ab7db8dfd6f1daef66f59e"
+      },
+      {
+        "name": "frontend.model.ort",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-ar/quantized_26_08_24/frontend.model.ort",
+        "size": 23176,
+        "sha256": "04c552e66efe3f7206d0a69779864f93bf3cfaf2fa595c9ce5101c8e3854a414"
+      },
+      {
+        "name": "frontend.weights.ort",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-ar/quantized_26_08_24/frontend.weights.ort",
+        "size": 2093280,
+        "sha256": "6cc4d70efffe757452996574d11065e7dac6a7ff0a9be3e2fec1d0266b062b0e"
+      },
+      {
+        "name": "streaming_config.json",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-ar/quantized_26_08_24/streaming_config.json",
+        "size": 509,
+        "sha256": "d31afd7c2dd5ee9ae3fa232312c5b42cb3e4fe1c6e9c53d885f2bea63023790a"
+      },
+      {
+        "name": "tokenizer.bin",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-ar/quantized_26_08_24/tokenizer.bin",
+        "size": 135726,
+        "sha256": "3acea39a89cdf44fa11f10bfdd7d05d9015d901999f8c8fa18988f19dcc6b267"
+      }
+    ]
+  },
+  {
+    "language": "zh",
+    "name": "tiny-streaming-zh",
+    "size_class": "TINY",
+    "files": [
+      {
+        "name": "adapter.ort",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-zh/quantized_26_08_24/adapter.ort",
+        "size": 1318472,
+        "sha256": "84d1bed88310f5b6dd452203bcaffb765f017a7d06da8d84a898235ef5c90e12"
+      },
+      {
+        "name": "cross_kv.ort",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-zh/quantized_26_08_24/cross_kv.ort",
+        "size": 1288120,
+        "sha256": "22c2261f3120b766a91deceb4f32ca0bef0a8f2b181509ad0dc9fe6adbd0c23a"
+      },
+      {
+        "name": "decoder_kv.ort",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-zh/quantized_26_08_24/decoder_kv.ort",
+        "size": 19717336,
+        "sha256": "5caf9e4e9eaa39b93122338bfbad2917630afc51293f6229b935ae7df28bed33"
+      },
+      {
+        "name": "encoder.ort",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-zh/quantized_26_08_24/encoder.ort",
+        "size": 7772792,
+        "sha256": "4270ca0e1ecd10e78d658b08b91d81c7f913511177e1ad461c8a9d9d0903503d"
+      },
+      {
+        "name": "frontend.model.ort",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-zh/quantized_26_08_24/frontend.model.ort",
+        "size": 27608,
+        "sha256": "d27a9c994b43fa6568121f502e8b99d511ffd0425d4090ffddcc82c9a5667971"
+      },
+      {
+        "name": "frontend.weights.ort",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-zh/quantized_26_08_24/frontend.weights.ort",
+        "size": 2090728,
+        "sha256": "ac56e8ee7780e1f254ee26f2d9c9a3b3c6cfd2f6822cb3944924ae321f86dc50"
+      },
+      {
+        "name": "streaming_config.json",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-zh/quantized_26_08_24/streaming_config.json",
+        "size": 509,
+        "sha256": "d31afd7c2dd5ee9ae3fa232312c5b42cb3e4fe1c6e9c53d885f2bea63023790a"
+      },
+      {
+        "name": "tokenizer.bin",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-zh/quantized_26_08_24/tokenizer.bin",
+        "size": 74587,
+        "sha256": "f172da002a818b9968d5c7a995cc7c51acf2168331ab5f914b5b0860ceab8236"
+      }
+    ]
+  },
+  {
+    "language": "vi",
+    "name": "tiny-streaming-vi",
+    "size_class": "TINY",
+    "files": [
+      {
+        "name": "adapter.ort",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-vi/quantized_26_08_24/adapter.ort",
+        "size": 1318472,
+        "sha256": "8351344095ce2e7e8dca7a932c102c7976fd5031d9f50946c05fe4e8ea520cab"
+      },
+      {
+        "name": "cross_kv.ort",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-vi/quantized_26_08_24/cross_kv.ort",
+        "size": 1288120,
+        "sha256": "0a245cc6b617f9c3a2aebe3ba5e4e12dc6118750fb7e478ccb95fe629abe56cf"
+      },
+      {
+        "name": "decoder_kv.ort",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-vi/quantized_26_08_24/decoder_kv.ort",
+        "size": 19717336,
+        "sha256": "b398871f7668c667f9853758e1bd5ffb77d1ddf72f90ae73ecd4b1f05b3df1d9"
+      },
+      {
+        "name": "encoder.ort",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-vi/quantized_26_08_24/encoder.ort",
+        "size": 7772792,
+        "sha256": "4774270b09a51af0bc7d7a6f5d687aa832ef6ca049ea965ba0ca23f965f3f3dd"
+      },
+      {
+        "name": "frontend.model.ort",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-vi/quantized_26_08_24/frontend.model.ort",
+        "size": 23176,
+        "sha256": "fb8c8ae3cbc72f28e56a6f7577440b4e41e41a86b183d50ebd3d35215b712a7d"
+      },
+      {
+        "name": "frontend.weights.ort",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-vi/quantized_26_08_24/frontend.weights.ort",
+        "size": 2093280,
+        "sha256": "beb51a94a57cb33ea740c23d7841ca2855e39fd9df7468a407dfd5eea471d8ca"
+      },
+      {
+        "name": "streaming_config.json",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-vi/quantized_26_08_24/streaming_config.json",
+        "size": 509,
+        "sha256": "d31afd7c2dd5ee9ae3fa232312c5b42cb3e4fe1c6e9c53d885f2bea63023790a"
+      },
+      {
+        "name": "tokenizer.bin",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-vi/quantized_26_08_24/tokenizer.bin",
+        "size": 95323,
+        "sha256": "004723b832413eca43dc95f5c1e14311fa78206f81e6bf99ce0e561c657ab209"
+      }
+    ]
+  },
+  {
+    "language": "tl",
+    "name": "tiny-streaming-tl",
+    "size_class": "TINY",
+    "files": [
+      {
+        "name": "adapter.ort",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-tl/quantized_26_08_24/adapter.ort",
+        "size": 1318472,
+        "sha256": "a47413f3bab023770a82c3d2426edaac2571d4b6ef11f1de4f5ef04fe8921815"
+      },
+      {
+        "name": "cross_kv.ort",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-tl/quantized_26_08_24/cross_kv.ort",
+        "size": 1288120,
+        "sha256": "d449d3b4969cac1c0c07536c5c339bda1d8fa2768cebbfc81f4487f365a933bd"
+      },
+      {
+        "name": "decoder_kv.ort",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-tl/quantized_26_08_24/decoder_kv.ort",
+        "size": 19717336,
+        "sha256": "7c34e8da5f52d98883a5a47ea5951fd33b2cdbde871189e623baf4f3accf96fc"
+      },
+      {
+        "name": "encoder.ort",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-tl/quantized_26_08_24/encoder.ort",
+        "size": 7772792,
+        "sha256": "6613d539cebdbfc78d492400a4a53042e1eeb2065c9efb2569e08eda2b716988"
+      },
+      {
+        "name": "frontend.model.ort",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-tl/quantized_26_08_24/frontend.model.ort",
+        "size": 27608,
+        "sha256": "a94955c8ef260db0f9cc04c96ab0d35fd59bab8d61acbb1b8b466dad638e0a87"
+      },
+      {
+        "name": "frontend.weights.ort",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-tl/quantized_26_08_24/frontend.weights.ort",
+        "size": 2093288,
+        "sha256": "83a518fdf989752c52338031fd997d23f84ae9c1c45945a30cac91dcaba93518"
+      },
+      {
+        "name": "streaming_config.json",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-tl/quantized_26_08_24/streaming_config.json",
+        "size": 509,
+        "sha256": "d31afd7c2dd5ee9ae3fa232312c5b42cb3e4fe1c6e9c53d885f2bea63023790a"
+      },
+      {
+        "name": "tokenizer.bin",
+        "url": "https://download.moonshine.ai/model/tiny-streaming-tl/quantized_26_08_24/tokenizer.bin",
+        "size": 91356,
+        "sha256": "f1d4f9f04a3943a535cf3ad53329ae465237dd4a11bd38c5a9db47a9164bf892"
+      }
+    ]
+  }
+]

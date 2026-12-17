@@ -1,0 +1,84 @@
+# Architecture
+
+LoRa-Voice turns speech into text, sends the text over a Meshtastic radio, and turns
+it back into speech in the sender's voice. This page explains how the parts fit
+together. What happens on the radio is defined in the
+[protocol specification](../core/protocol.md); why things are the way they are is in
+the [design decisions](decisions/README.md).
+
+## Parts
+
+```
+                     core/   specification, test vectors, model registry
+                       │     (implemented and tested by both platforms)
+         ┌─────────────┴─────────────┐
+     python/                      android/
+     command-line app, library    app with a foreground service
+         │ ctypes                    │ JNI
+         └─────────────┬─────────────┘
+                    native/  speech synthesis and speaker encoder (C interface)
+                       │
+                  ZONOS3-Mini engine (fetched at build time)
+```
+
+`core/` depends on nothing. `native/` knows nothing about radios or the protocol. The
+platforms share no code apart from `native/`, which is what keeps the specification
+honest: two independent implementations have to agree with the same test files.
+
+## Path of a message
+
+```
+ SENDER                                            RECEIVER
+ microphone                                        radio
+   │  dropped while the loudspeaker plays            │  port 1, own channel only
+   ▼                                                 ▼
+ recogniser (Moonshine)                            session ──▶ maybe ask for the voice
+   │  one text per finished sentence                 │
+   ▼                                                 ▼
+ splitter, 200 bytes at most                       clean text, spell out numbers
+   │                                                 │
+   ▼                                                 ▼
+ radio ─────────── LoRa, text message ───────────▶ synthesiser (ZONOS3-Mini)
+                                                     │  sender's voice, or neutral
+                                                     ▼
+                                                   loudspeaker
+```
+
+## Path of a voice
+
+```
+ recording, 10 to 60 s ──▶ speaker encoder ──▶ 192 numbers ──▶ 208-byte profile
+ (discarded afterwards)                                         (stored on own device)
+                                                                      │ on request
+ synthesiser ◀── 192 numbers ◀── profile cache in memory ◀────────────┘ if sharing is on
+```
+
+## Principles
+
+**The session is a pure state machine.** It receives events with a time stamp and
+returns packets to send. It has no clock, threads or radio. That is why every timing
+rule of the protocol can be tested in milliseconds from a JSON file.
+
+**Radio callbacks never wait.** Synthesis takes seconds, so it runs on its own worker
+behind a bounded queue. When messages arrive faster than they can be spoken, the queue
+drops rather than growing without limit.
+
+**Half duplex.** A gate between microphone and recogniser closes while speech plays and
+for 300 ms afterwards. Without it a device would transcribe its own loudspeaker and
+send it. It does not help against a second device in the same room: that needs headsets.
+
+**Network only during setup.** Model files are pinned by size and SHA-256 in
+`core/models.json` and fetched by an explicit step.
+
+**Input from the radio is hostile until checked.** Packets are parsed strictly, text
+is stripped of control characters and synthesiser markup, and caches are bounded.
+
+## Testing
+
+| Level | What | Where |
+|---|---|---|
+| Contract | vectors and session scenarios | both platforms |
+| Unit | codec, splitter, text cleaning, gate, downloads | each part |
+| Integration | two nodes over a simulated lossy mesh | both platforms |
+| Speech | real models: speak, transcribe, compare | `native/`, `python/` |
+| Hardware | radios, microphones, loudspeakers | [field test](field-test.md), by hand |

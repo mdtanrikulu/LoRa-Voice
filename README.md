@@ -1,73 +1,84 @@
 # LoRa-Voice
 
-Voice communication over LoRa mesh networks. Fully offline. No servers, no internet.
+Talk over [Meshtastic](https://meshtastic.org) radios, without internet or servers.
 
-Captures speech, transcribes it locally, transmits text over LoRa via Meshtastic, and reconstructs voice on the receiving end with zero-shot voice cloning.
-
-A chunked binary protocol sends compact voice latents over LoRa (~10 packets), so the receiver synthesizes speech in the sender's voice without needing the original audio.
-
-## Repository structure
+Your speech is transcribed on your own device and sent as an ordinary text message.
+The receiver speaks it again, in your voice if you allow that. A voice fits into a
+single packet of 208 bytes, which is sent once and only to those who ask for it.
 
 ```
-core/           protocol specification and cross-platform test vectors
-python/         reference implementation (Moonshine STT + Fish Speech TTS)
-android/        Android implementation (Kotlin, ONNX Runtime, Meshtastic SDK)
-models/         shared reference audio
+ "The bridge is open."                              "The bridge is open."
+        │                                                    ▲
+   recognition            text, about 70 bytes          synthesis
+    on device   ───────────────── LoRa ───────────────▶  on device
+                                                             ▲
+                  voice profile, 208 bytes, once ────────────┘
 ```
 
-### core/
+People without LoRa-Voice can take part: they read and write normal Meshtastic
+messages.
 
-Language-agnostic contract. `protocol.md` defines the wire format. `test-vectors.json` provides canonical byte sequences — any platform implementation must produce and parse these identically.
+> **Status: not yet tested on real hardware.** The protocol is verified by two
+> independent implementations and a third one written from the specification alone,
+> and speech by tests with the real models. Radios, phones, microphones and
+> loudspeakers have not been tried. If you have two radios, the
+> [field test](docs/field-test.md) is the most useful thing you can contribute.
 
-### python/
+## Get started
 
-Working reference implementation. See [python/README](python/) or run:
+| You have | Go to |
+|---|---|
+| Linux or macOS | [python/README.md](python/README.md) |
+| An Android phone | [android/README.md](android/README.md) |
+| Another platform, and want to implement the protocol | [core/README.md](core/README.md) |
 
-```bash
-cd python
-pip install -r requirements.txt
-python main.py
-```
+Both programs need a Meshtastic radio that is already set up, and about 1.5 GB for
+the models, which are downloaded once.
 
-### android/
+## What it does
 
-Kotlin multi-module Gradle project. All modules fully implemented.
+- **Offline.** Recognition and synthesis run on the device. Only the model download
+  uses the internet.
+- **Little airtime.** A sentence is usually one packet. Nothing is sent on a timer.
+- **Private by default.** Nobody gets your voice until you allow it, for everyone or
+  for chosen nodes.
+- **Hands-free.** Pause after a sentence to send it. The microphone is ignored while
+  the device speaks, so it does not answer itself.
+- **Specified.** The protocol has a normative specification, byte-exact test vectors
+  and session scenarios that every implementation has to pass.
 
-```
-android/
-├── app/              MainActivity + VoiceService (foreground service, permissions)
-├── lib/protocol/     protocol (Kotlin, validated against core/test-vectors.json)
-├── lib/stt/          Moonshine ONNX (AudioRecord + VAD + ONNX encoder-decoder)
-├── lib/tts/          Fish Speech ONNX codec + llama.cpp JNI (native C++)
-└── lib/transport/    direct BLE GATT to Meshtastic radio (no app dependency)
-```
+## What to expect
 
-## How it works
+- Recognition makes mistakes, and they are spoken with full confidence. Do not rely
+  on LoRa-Voice in an emergency.
+- Two devices in one room can hear each other and repeat messages. Use headsets, or let
+  only one of them listen.
+- Tone, laughter and urgency are lost, because only text is sent.
+- A familiar voice is not proof of who is speaking. Read
+  [security and privacy](SECURITY.md) before you share yours.
+- Synthesis needs a recent processor and more than 1 GB of free memory. Weaker
+  devices can still send, and show messages as text.
 
-```
-Device A (Sender)                          Device B (Receiver)
-┌─────────────────────┐                   ┌─────────────────────┐
-│ STT                 │                   │ Transport           │
-│  mic → text         │                   │  receives text      │
-│        │            │                   │  looks up cached    │
-│        ▼            │   LoRa text msg   │  latents for sender │
-│ Transport           │                   │        │            │
-│  sendText() ────────┼──────────────────▶│        ▼            │
-│                     │                   │ TTS                 │
-│ (on startup)        │                   │  synthesize with    │
-│ TTS encode          │   LoRa binary     │  received latents   │
-│  ref audio          │   (~10 packets)   │        │            │
-│  → VQ tokens ───────┼──────────────────▶│        ▼            │
-│  (chunked protocol) │                   │ audio playback      │
-└─────────────────────┘                   └─────────────────────┘
-```
+## Repository
 
-## Testing
+| Directory | Contents |
+|---|---|
+| [`core/`](core/README.md) | protocol specification, test vectors, session scenarios, model registry |
+| [`native/`](native/README.md) | C library for speech synthesis and voice profiles, used by both platforms |
+| [`python/`](python/README.md) | command-line program and library, the reference implementation |
+| [`android/`](android/README.md) | Android app |
+| [`docs/`](docs/architecture.md) | [architecture](docs/architecture.md), [decisions](docs/decisions/README.md), [voice evaluation](docs/evaluation.md), [field test](docs/field-test.md) |
 
-```bash
-# python
-cd python && pytest tests/
+## Contributing
 
-# android (requires Android SDK)
-cd android && ./gradlew :lib:protocol:test
-```
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md). Please report
+security and privacy problems [privately](SECURITY.md#reporting-a-problem).
+
+## Licence
+
+[GPL-3.0-or-later](LICENSE), except `core/`, which is [Apache-2.0](core/LICENSE) so
+that anyone can implement the protocol. Models and libraries have their own licences,
+listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Meshtastic is a registered trademark of Meshtastic LLC. This project is not affiliated
+with it.

@@ -1,0 +1,43 @@
+{
+  "$schema": "schema/models.schema.json",
+  "models": [
+    {
+      "id": 1,
+      "name": "zonos3-mini",
+      "description": "ZONOS3-Mini with the MECT-B2 (ownmect_s2) speaker encoder",
+      "dimension": 192,
+      "normalise": false,
+      "license": "Apache-2.0",
+      "homepage": "https://github.com/Zyphra/ZONOS3-Mini",
+      "engine_commit": "77a3bafdeb2eb2b99d1c15d2bf3339b6062bfc74",
+      "neutral_voice": {
+        "source": "ZONOS3-Mini default voice AmericanFemale, https://github.com/Zyphra/ZONOS3-Mini/tree/77a3bafdeb2eb2b99d1c15d2bf3339b6062bfc74/assets/default_voices",
+        "license": "Apache-2.0",
+        "packet_hex": "4c560201010001c07928023ce81d110df2f2fa30a6f131f9e6134600172fd51fed13cf36f10df74fd4ee143205b2350f0a20ebc80c001cf92335f4fd0ae1093a3ceebb0105292d049df1d315cb131c0bca31e3ff602c19e8af22f4e0dc09e6d6f5203204c9c85af0b2db44002dfe33c5baf8fc1de621db1ee4edebccf5ff1231fb181ef53330eb28edec1307fd3a050527f60db9d307d7cee9f01efe07090020cff4000bf4f808e5fdfa2708ed1215db22ee187f1d4aee3bee2543f0000746dcdf590e3c201fd10aeee5111ea05ebbc7"
+      },
+      "files": [
+        {
+          "role": "backbone",
+          "name": "backbone-ptq.gguf",
+          "url": "https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/2921b8821772b0bd10a04456863d21abf9d2f283/gguf/backbone-ptq.gguf",
+          "size": 663150624,
+          "sha256": "66fceb6d73a8c30bde80249e4112bb308380ab7f3384fa11c8e4048115e4ceec"
+        },
+        {
+          "role": "decoder",
+          "name": "zac-keep2.gguf",
+          "url": "https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/2921b8821772b0bd10a04456863d21abf9d2f283/gguf/zac-keep2.gguf",
+          "size": 452325440,
+          "sha256": "834e5b70b88294afc3c702a478487e0664dcc6b574c16fc6167d72444aabeafd"
+        },
+        {
+          "role": "speaker-encoder",
+          "name": "spk-encoder.gguf",
+          "url": "https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/2921b8821772b0bd10a04456863d21abf9d2f283/gguf/spk-encoder.gguf",
+          "size": 45385728,
+          "sha256": "9539f340b70be246005403b9c254732e180e85e0b3c57fb1973f0d6bc6c59bdc"
+        }
+      ]
+    }
+  ]
+}
