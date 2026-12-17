@@ -20,13 +20,23 @@ test("a first message fetches the voice, later ones are text only", () => {
   assert.ok(m.knowsVoice("b") && !m.knowsVoice("a"));
 });
 
+test("the device refuses texts that follow too soon, so there is a pause between them", () => {
+  const m = mesh();
+  m.preset = "Short Fast";
+  const texts = m.send("a", "This is a sentence of forty characters. ".repeat(12)).filter((b) => b.what === "text");
+  assert.equal(texts.length, 3);
+  assert.deepEqual(texts.map((b) => b.at), [0, 2.5, 5]);
+});
+
 test("without sharing the neutral voice speaks, and nobody asks again for an hour", () => {
   const m = mesh(false);
   assert.deepEqual(story(m.send("a", "Hello.")), ["recognise", "text", "request", "unavailable", "speak neutral"]);
   assert.deepEqual(story(m.send("a", "Again.")), ["recognise", "text", "speak neutral"]);
   m.share("a", true);
   m.wait(3600);
-  assert.deepEqual(story(m.send("a", "Now?")), ["recognise", "text", "request", "voice", "speak own"]);
+  // Only the very first message of a node waits for its voice.
+  assert.deepEqual(story(m.send("a", "Now?")), ["recognise", "text", "speak neutral", "request", "voice"]);
+  assert.deepEqual(story(m.send("a", "And now?")), ["recognise", "text", "speak own"]);
 });
 
 test("a lost voice is asked for again after five minutes", () => {

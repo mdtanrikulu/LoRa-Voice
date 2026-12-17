@@ -1365,6 +1365,122 @@
       ]
     },
     {
+      "name": "expired_profile_is_not_refreshed",
+      "description": "a text finds the profile expired, so the request carries the id 0",
+      "local_node": 168430090,
+      "model_id": 1,
+      "sharing": "nobody",
+      "own_profile_hex": "4c560201010001c07e01ed3bd2eae3f123adf0e9d5fa00780f002acde31be8d0e4be373d7ff2f5f61a0126f1bb4de838f007b0d1131df507a702dfce11ead5ededf203ea2c4c31efe113f6420b16e408cbb80ac9e22a4c02eb252e19d6e831cb033b32e1f2f6ca04d71dcce1e302892ef5073c011407292238fdce0dcb00f19af0d0c1aa141dcaced8ce1acf2c8ca826ec9d661f0d8527fbf3e9a6c3102a1c0f06156500b212ecc9c121dcf3d333e9e8b4c131cd2e160e09fe3504bcf149c6fefc34d641cc06c908e3b810d1fa5ab3f5",
+      "steps": [
+        {
+          "at": 0,
+          "event": "text",
+          "from": 286331153,
+          "jitter": 1.0,
+          "expect": {
+            "voice": null,
+            "sends": [
+              {
+                "at": 1,
+                "to": 286331153,
+                "payload_hex": "4c5602020100000000000000"
+              }
+            ]
+          }
+        },
+        {
+          "at": 2,
+          "event": "packet",
+          "from": 286331153,
+          "to": 168430090,
+          "payload_hex": "4c560201010001c03e261d3cd30e24edd0fe1128d4d11a113824fcf65ef5e3d60305f3fe0a192808bf1accfaca00e40878fe1fd0f518fd0e04db15e244ee190023ea24fb2e1705e41c113cf214130a0807eadbf2163724261c19071c41f4e748092320d75941061b05e0fc0e291a0231e41d29f5bfdf091338db0018faaa1d5425dff1085b170439fd44e7ef1a34180bbee6eaed15f41d03f404101feff8ce3b35f9efd306085009e4a73307c507c57f2915fab2fbc716b2df2d3cd5c8201fdce7e7d5e72e194bfdfbdcfbd05df750d1",
+          "expect": {
+            "voice": 3511744349,
+            "sends": []
+          }
+        },
+        {
+          "at": 604802,
+          "event": "text",
+          "from": 286331153,
+          "jitter": 1.0,
+          "expect": {
+            "voice": null,
+            "sends": [
+              {
+                "at": 604803,
+                "to": 286331153,
+                "payload_hex": "4c5602020100000000000000"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "late_reply_keeps_the_count",
+      "description": "a reply after the window has closed changes nothing, so the next pause is longer",
+      "local_node": 168430090,
+      "model_id": 1,
+      "sharing": "nobody",
+      "own_profile_hex": "4c560201010001c07e01ed3bd2eae3f123adf0e9d5fa00780f002acde31be8d0e4be373d7ff2f5f61a0126f1bb4de838f007b0d1131df507a702dfce11ead5ededf203ea2c4c31efe113f6420b16e408cbb80ac9e22a4c02eb252e19d6e831cb033b32e1f2f6ca04d71dcce1e302892ef5073c011407292238fdce0dcb00f19af0d0c1aa141dcaced8ce1acf2c8ca826ec9d661f0d8527fbf3e9a6c3102a1c0f06156500b212ecc9c121dcf3d333e9e8b4c131cd2e160e09fe3504bcf149c6fefc34d641cc06c908e3b810d1fa5ab3f5",
+      "steps": [
+        {
+          "at": 0,
+          "event": "text",
+          "from": 286331153,
+          "jitter": 1.0,
+          "expect": {
+            "voice": null,
+            "sends": [
+              {
+                "at": 1,
+                "to": 286331153,
+                "payload_hex": "4c5602020100000000000000"
+              }
+            ]
+          }
+        },
+        {
+          "at": 902,
+          "event": "packet",
+          "from": 286331153,
+          "to": 168430090,
+          "payload_hex": "4c560201010001c03e261d3cd30e24edd0fe1128d4d11a113824fcf65ef5e3d60305f3fe0a192808bf1accfaca00e40878fe1fd0f518fd0e04db15e244ee190023ea24fb2e1705e41c113cf214130a0807eadbf2163724261c19071c41f4e748092320d75941061b05e0fc0e291a0231e41d29f5bfdf091338db0018faaa1d5425dff1085b170439fd44e7ef1a34180bbee6eaed15f41d03f404101feff8ce3b35f9efd306085009e4a73307c507c57f2915fab2fbc716b2df2d3cd5c8201fdce7e7d5e72e194bfdfbdcfbd05df750d1",
+          "expect": {
+            "voice": null,
+            "sends": []
+          }
+        },
+        {
+          "at": 903,
+          "event": "text",
+          "from": 286331153,
+          "jitter": 1.0,
+          "expect": {
+            "voice": null,
+            "sends": [
+              {
+                "at": 904,
+                "to": 286331153,
+                "payload_hex": "4c5602020100000000000000"
+              }
+            ]
+          }
+        },
+        {
+          "at": 1300,
+          "event": "text",
+          "from": 286331153,
+          "jitter": 1.0,
+          "expect": {
+            "voice": null,
+            "sends": []
+          }
+        }
+      ]
+    },
+    {
       "name": "unavailable_holds_for_an_hour",
       "description": "no request for 3600 s after the reply",
       "local_node": 168430090,
@@ -10923,6 +11039,70 @@
           "from": 286331153,
           "to": 168430090,
           "payload_hex": "4c5602020100000000000000",
+          "expect": {
+            "voice": 3511744349,
+            "sends": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "answering_keeps_the_request",
+      "description": "answering a node neither repeats nor ends the request to it",
+      "local_node": 168430090,
+      "model_id": 1,
+      "sharing": "everyone",
+      "own_profile_hex": "4c560201010001c07e01ed3bd2eae3f123adf0e9d5fa00780f002acde31be8d0e4be373d7ff2f5f61a0126f1bb4de838f007b0d1131df507a702dfce11ead5ededf203ea2c4c31efe113f6420b16e408cbb80ac9e22a4c02eb252e19d6e831cb033b32e1f2f6ca04d71dcce1e302892ef5073c011407292238fdce0dcb00f19af0d0c1aa141dcaced8ce1acf2c8ca826ec9d661f0d8527fbf3e9a6c3102a1c0f06156500b212ecc9c121dcf3d333e9e8b4c131cd2e160e09fe3504bcf149c6fefc34d641cc06c908e3b810d1fa5ab3f5",
+      "steps": [
+        {
+          "at": 0,
+          "event": "text",
+          "from": 286331153,
+          "jitter": 1.0,
+          "expect": {
+            "voice": null,
+            "sends": [
+              {
+                "at": 1,
+                "to": 286331153,
+                "payload_hex": "4c5602020100000000000000"
+              }
+            ]
+          }
+        },
+        {
+          "at": 1.5,
+          "event": "packet",
+          "from": 286331153,
+          "to": 168430090,
+          "payload_hex": "4c5602020100000000000000",
+          "expect": {
+            "voice": null,
+            "sends": [
+              {
+                "at": 1.5,
+                "to": 286331153,
+                "payload_hex": "4c560201010001c07e01ed3bd2eae3f123adf0e9d5fa00780f002acde31be8d0e4be373d7ff2f5f61a0126f1bb4de838f007b0d1131df507a702dfce11ead5ededf203ea2c4c31efe113f6420b16e408cbb80ac9e22a4c02eb252e19d6e831cb033b32e1f2f6ca04d71dcce1e302892ef5073c011407292238fdce0dcb00f19af0d0c1aa141dcaced8ce1acf2c8ca826ec9d661f0d8527fbf3e9a6c3102a1c0f06156500b212ecc9c121dcf3d333e9e8b4c131cd2e160e09fe3504bcf149c6fefc34d641cc06c908e3b810d1fa5ab3f5"
+              }
+            ]
+          }
+        },
+        {
+          "at": 2,
+          "event": "text",
+          "from": 286331153,
+          "jitter": 1.0,
+          "expect": {
+            "voice": null,
+            "sends": []
+          }
+        },
+        {
+          "at": 3,
+          "event": "packet",
+          "from": 286331153,
+          "to": 168430090,
+          "payload_hex": "4c560201010001c03e261d3cd30e24edd0fe1128d4d11a113824fcf65ef5e3d60305f3fe0a192808bf1accfaca00e40878fe1fd0f518fd0e04db15e244ee190023ea24fb2e1705e41c113cf214130a0807eadbf2163724261c19071c41f4e748092320d75941061b05e0fc0e291a0231e41d29f5bfdf091338db0018faaa1d5425dff1085b170439fd44e7ef1a34180bbee6eaed15f41d03f404101feff8ce3b35f9efd306085009e4a73307c507c57f2915fab2fbc716b2df2d3cd5c8201fdce7e7d5e72e194bfdfbdcfbd05df750d1",
           "expect": {
             "voice": 3511744349,
             "sends": []

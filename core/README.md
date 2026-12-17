@@ -88,6 +88,7 @@ Change `protocol.md` first, then `tools/generate.py`, then run
 python3 core/tools/generate.py
 ```
 
-and update every implementation in the same pull request. CI fails if the
-generated files are stale or an implementation disagrees with them. Section 9 of
+and update every implementation in the same pull request. `generate.py --check`
+fails if the generated files are stale, and the tests of an implementation fail if it
+disagrees with them. Section 9 of
 the specification says which changes need a new version number.

@@ -69,8 +69,8 @@ An implementation MUST send and accept messages on one configured channel, and
 SHOULD let the user choose it. Messages on other channels MUST be ignored.
 
 **Direct messages.** Firmware encrypts direct messages with the recipient's public
-key on its own, unless it has no keys (for example in licensed amateur mode).
-Three rules follow:
+key on its own, except in licensed amateur mode and on channels named `serial` or
+`gpio`. Three rules follow:
 
 - Such messages are delivered marked as channel 0, which is also the number of the
   primary channel. They MUST be recognised by the `pki_encrypted` field of the mesh
@@ -80,6 +80,10 @@ Three rules follow:
 - When the radio knows the public key of a control packet's sender, the packet
   MUST be ignored unless it was encrypted with public keys. Otherwise anybody on
   the channel could answer in the name of that node.
+
+The last rule has a price. Where firmware does not encrypt although the keys are
+known, as on the two channels above and between licensed nodes with firmware 2.8,
+no voices are exchanged and messages are spoken with the neutral voice.
 
 Control packets that are not addressed to the local node, and any message whose
 sender number is 0 or 0xFFFFFFFF, MUST be ignored.
@@ -95,6 +99,15 @@ Text longer than 200 bytes MUST be sent as several messages, each valid on its
 own. Implementations MUST split it with the algorithm in section 6, so that the
 same speech yields the same messages everywhere. Messages MUST be sent in order.
 
+Since version 2.7, firmware refuses a text message that its computer or phone hands
+over less than 2 s after the last one, and the refused message is lost. Senders MUST
+therefore leave at least 2 s between two text messages; 2.5 s is RECOMMENDED. Control
+packets are not limited in this way and need not wait.
+
+Firmware 2.8 can sign broadcasts, which takes 66 bytes. It sends texts of more than
+166 bytes without a signature, and nodes that are set to accept only authentic
+packets drop these. By default nothing is signed and nothing is dropped.
+
 ### 2.2 Airtime
 
 Approximate time on air per hop, for a direct message including Meshtastic's
@@ -102,11 +115,12 @@ header, protobuf and encryption overhead:
 
 | Preset | 12-byte request | 60-byte text | 208-byte profile |
 |---|---|---|---|
-| Long Slow (SF12, 125 kHz, 4/8) | 3.6 s | 6.2 s | 13.8 s |
+| Long Slow (SF12, 125 kHz, 4/8) | 3.5 s | 5.9 s | 13.8 s |
 | Long Fast (SF11, 250 kHz, 4/5) | 0.6 s | 1.0 s | 2.1 s |
 | Medium Fast (SF9, 250 kHz, 4/5) | 0.2 s | 0.3 s | 0.6 s |
 | Short Fast (SF7, 250 kHz, 4/5) | 0.05 s | 0.09 s | 0.2 s |
 
+Text sent to everyone takes a little less, since it is not encrypted with public keys.
 Each relay repeats the packet, so multiply by the number of transmissions.
 
 ## 3. Control packets

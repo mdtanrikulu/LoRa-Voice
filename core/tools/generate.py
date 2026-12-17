@@ -154,6 +154,15 @@ def with_zero_id():
     return seal(bytes(body))
 
 
+def zero_id_embedding():
+    """The values of :func:`with_zero_id`, which an encoder has to refuse."""
+    packet = with_zero_id()
+    scale, = struct.unpack_from("<f", packet, 8)
+    values = [f32(x * scale) for x in struct.unpack_from(f"<{DIMENSION}b", packet, 12)]
+    assert zlib.crc32(profile_body(*quantise(values))) == 0
+    return values
+
+
 def profile_vector(name, description, values):
     packet = encode_profile(values)
     scale, q = quantise(values)
@@ -212,6 +221,7 @@ def test_vectors():
              "embedding_f32le_hex": floats_hex(bits("00000001"))},
             {"name": "peak_too_large", "embedding_f32le_hex": floats_hex([1001.0] + [0.5] * (DIMENSION - 1))},
             {"name": "peak_at_the_end_of_binary32", "embedding_f32le_hex": floats_hex(bits("7f7fffff"))},
+            {"name": "profile_id_zero", "embedding_f32le_hex": floats_hex(zero_id_embedding())},
         ],
         "requests": [
             {"name": "first_request", "model_id": 1, "known_profile_id": 0, "packet_hex": request().hex()},
@@ -283,6 +293,7 @@ SPLIT_CASES = [
     ("last_sentence_wins", "Go now! Run up? Stop it there", 20),
     ("decimal_point_is_not_an_end", "The value is 3.14159 and more", 18),
     ("terminator_at_prefix_end", "abcdefghi. klmnop", 10),
+    ("decimal_point_at_prefix_end", "The value is 3.14159 and", 15),
     ("long_word", "abcdefghijklmnopqrstuvwxyz", 10),
     ("word_then_long_word", "hi abcdefghijklmnopqrstuvwxyz", 10),
     ("two_byte_characters", "üöäüöäü", 5),
@@ -501,6 +512,17 @@ def requester_scenarios():
             text(2 + WEEK, ANN),
             text(302 + WEEK, ANN, send(ANN, ask, 303 + WEEK))),
         scenario(
+            "expired_profile_is_not_refreshed", "a text finds the profile expired, so the request carries the id 0",
+            text(0, ANN, send(ANN, ask, 1)),
+            packet(2, ANN, ANN_1, voice=id_1),
+            text(2 + WEEK, ANN, send(ANN, ask, 3 + WEEK))),
+        scenario(
+            "late_reply_keeps_the_count", "a reply after the window has closed changes nothing, so the next pause is longer",
+            text(0, ANN, send(ANN, ask, 1)),
+            packet(902, ANN, ANN_1),
+            text(903, ANN, send(ANN, ask, 904)),
+            text(1300, ANN)),
+        scenario(
             "unavailable_holds_for_an_hour", "no request for 3600 s after the reply",
             text(0, ANN, send(ANN, ask, 1)),
             packet(2, ANN, status(UNAVAILABLE)),
@@ -702,6 +724,12 @@ def responder_scenarios():
             text(1, ANN, send(ANN, ask, 2)),
             packet(3, ANN, ANN_1, voice=profile_id(ANN_1)),
             packet(4, ANN, ask, voice=profile_id(ANN_1)), sharing="everyone"),
+        scenario(
+            "answering_keeps_the_request", "answering a node neither repeats nor ends the request to it",
+            text(0, ANN, send(ANN, ask, 1)),
+            packet(1.5, ANN, ask, send(ANN, MINE, 1.5)),
+            text(2, ANN),
+            packet(3, ANN, ANN_1, voice=profile_id(ANN_1)), sharing="everyone"),
         scenario(
             "unchanged_is_rate_limited", "asking again with another id does not help",
             packet(0, ANN, request(mine), send(ANN, status(UNCHANGED), 0)),

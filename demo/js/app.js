@@ -31,7 +31,7 @@ const state = {
   muted: false,
   lab: voiceByKey.cillian,
   damaged: null,
-  totals: { bytes: 0, seconds: 0, packets: 0 },
+  totals: { bytes: 0, seconds: 0, packets: 0, voices: 0 },
 };
 let mesh = newMesh();
 let running = null;
@@ -209,7 +209,7 @@ function explain(beat) {
       ],
       request: beat.refresh
         ? [`${from}'s radio checks if the voice is still current`, "It does this at most once a day, and only when there is a message. Twelve bytes are enough."]
-        : [`${from}'s radio does not know this voice, so it asks`, `A request of 12 bytes goes to ${to} alone. The message waits for the answer, at most ten seconds.`],
+        : [`${from}'s radio does not know this voice, so it asks`, `A request of 12 bytes goes to ${to} alone. ${beat.waits ? "The message waits for the answer, at most ten seconds." : "The message has been spoken already, so nothing waits for the answer."}`],
       voice: beat.lost
         ? [`${from}'s voice is sent, but gets lost`, `LoRa packets do get lost. ${to}'s radio will not wait forever.`]
         : [`${from}'s whole voice arrives in one packet`, `192 numbers describe how ${from} sounds. ${to}'s radio keeps them in memory and will not ask again for a day.`],
@@ -225,7 +225,7 @@ function explain(beat) {
     unavailable: [neutral, `The message still arrives. Without permission, no voice: that is also how LoRa-Voice starts out.`],
     quiet: [neutral, `${to}'s radio has asked recently and waits before it asks again. Let some time pass below.`],
     lost: [neutral, `After ten seconds the message is spoken anyway. The radio asks again with a message that comes at least five minutes later.`],
-    slow: [neutral, "With this slow setting the voice needs more than ten seconds. The message does not wait for it, the next one will have it."],
+    slow: [neutral, "At this speed the messages and the voice together need more than ten seconds. The message does not wait for it, the next one will have it."],
     retry: [neutral, "Enough time has passed, so the radio asks for the voice again. This message does not wait."],
     unanswered: [neutral, "There was no answer within ten seconds, because the other radio replied only minutes ago."],
   }[beat.reason];
@@ -258,6 +258,7 @@ function log(beat) {
   state.totals.bytes += beat.bytes;
   state.totals.seconds += beat.seconds;
   state.totals.packets += 1;
+  if (beat.what === "voice" && !beat.lost) state.totals.voices += 1;
   drawTotals();
 }
 
@@ -277,7 +278,7 @@ function drawTotals() {
 
 function reset() {
   mesh = newMesh();
-  state.totals = { bytes: 0, seconds: 0, packets: 0 };
+  state.totals = { bytes: 0, seconds: 0, packets: 0, voices: 0 };
   $("log").tBodies[0].replaceChildren();
   $("log").hidden = true;
   $("log-empty").hidden = false;
@@ -355,11 +356,19 @@ async function playStory(signal) {
       await transmit(from, line, signal);
       await sleep(0.5, signal);
     }
-    const { bytes, seconds } = state.totals;
-    say(
-      "Three messages and two voices, without sending any sound",
-      `All of it was ${bytes} bytes and ${seconds.toFixed(1)} seconds on air. From now on only text is needed. Send your own message below, or stop sharing a voice and see what changes.`,
-    );
+    const { bytes, seconds, voices } = state.totals;
+    const cost = `All of it was ${bytes} bytes and ${seconds.toFixed(1)} seconds on air.`;
+    if (voices === 2) {
+      say(
+        "Three messages and two voices, without sending any sound",
+        `${cost} From now on only text is needed. Send your own message below, or stop sharing a voice and see what changes.`,
+      );
+    } else {
+      say(
+        `Three messages and ${voices === 1 ? "one voice" : "no voice"}, without sending any sound`,
+        `${cost} Who does not share their voice is heard in a neutral one. Let both share and play it again to hear the difference.`,
+      );
+    }
   } finally {
     $("play").textContent = "Play the exchange";
   }
@@ -573,7 +582,7 @@ function drawCost() {
   const line = data.lines[0];
   const audio = audioAirtime(voiceByKey.cillian.clips[0].seconds, preset).seconds;
   const text = airtime(byteLength(line), preset);
-  const voice = airtime(208, preset);
+  const voice = airtime(208, preset, { control: true });
   const widest = audio * 10;
   const bar = (label, total, scale, parts) =>
     h(
