@@ -1,5 +1,5 @@
 import { airtime, audioAirtime, PRESETS } from "./airtime.js";
-import { h, icons, person, voicePrint, waveform } from "./draw.js";
+import { h, icons, person, strength, voicePrint, waveform } from "./draw.js";
 import { Mesh, other } from "./mesh.js";
 import { byteLength, fromHex, parsePacket } from "./protocol.js";
 import { playClip, readAloud, sleep, Stopped } from "./sound.js";
@@ -220,7 +220,7 @@ function explain(beat) {
   const to = nameOf(beat.node);
   const neutral = `${to} hears a neutral voice`;
   return {
-    arrived: [`${to} hears ${from}'s voice`, `${to}'s own device makes this sound, from the text and the 208 bytes. No audio was ever on the air.`],
+    arrived: [`${to} hears ${from}'s voice`, `${to}'s own device makes this sound, from the text and the 112 bytes. No audio was ever on the air.`],
     known: [`${to} hears ${from}'s voice right away`, "The voice is already there, so the text was enough."],
     unavailable: [neutral, `The message still arrives. Without permission, no voice: that is also how LoRa-Voice starts out.`],
     quiet: [neutral, `${to}'s radio has asked recently and waits before it asks again. Let some time pass below.`],
@@ -543,7 +543,7 @@ function fieldOf(index) {
   if (index < 4) return "head";
   if (index < 8) return "model";
   if (index < 12) return "scale";
-  return index < 204 ? "value" : "sum";
+  return index < 108 ? "value" : "sum";
 }
 
 function drawPacket() {
@@ -551,7 +551,7 @@ function drawPacket() {
   $("hex").replaceChildren(
     ...Array.from(bytes, (byte, i) => {
       const cell = h("i", { className: `f-${fieldOf(i)} ${byte !== state.lab.packet[i] ? "hit" : ""}`, onclick: () => damage(i) }, byte.toString(16).padStart(2, "0"));
-      cell.style.setProperty("--s", `${15 + (Math.abs((byte << 24) >> 24) / 127) * 55}%`);
+      cell.style.setProperty("--s", `${15 + strength(byte) * 55}%`);
       return cell;
     }),
   );
@@ -582,7 +582,7 @@ function drawCost() {
   const line = data.lines[0];
   const audio = audioAirtime(voiceByKey.cillian.clips[0].seconds, preset).seconds;
   const text = airtime(byteLength(line), preset);
-  const voice = airtime(208, preset, { control: true });
+  const voice = airtime(112, preset, { control: true });
   const widest = audio * 10;
   const bar = (label, total, scale, parts) =>
     h(

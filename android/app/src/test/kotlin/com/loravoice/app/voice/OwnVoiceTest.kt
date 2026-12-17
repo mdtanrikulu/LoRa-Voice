@@ -24,7 +24,7 @@ class OwnVoiceTest {
         voice.save(testVoice(1))
         voice.save(testVoice(2))
         assertEquals(listOf(file.name), folder.root.list()?.toList())
-        assertEquals(208, file.length())
+        assertEquals(112, file.length())
         assertContentEquals(testVoice(2).toByteArray(), file.readBytes())
 
         val later = OwnVoice(file)

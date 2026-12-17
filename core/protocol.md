@@ -19,7 +19,7 @@ as described in RFC 2119 and RFC 8174 when they appear in capitals.
 LoRa-Voice carries speech over a [Meshtastic](https://meshtastic.org) mesh
 without sending audio. The sender transcribes speech and sends the text. The
 receiver speaks that text in the sender's voice, using a **voice profile**: a
-208-byte packet describing how the sender sounds, transferred once.
+112-byte packet describing how the sender sounds, transferred once.
 
 ```
  Alice                                                 Bob
@@ -113,12 +113,12 @@ packets drop these. By default nothing is signed and nothing is dropped.
 Approximate time on air per hop, for a direct message including Meshtastic's
 header, protobuf and encryption overhead:
 
-| Preset | 12-byte request | 60-byte text | 208-byte profile |
+| Preset | 12-byte request | 60-byte text | 112-byte profile |
 |---|---|---|---|
-| Long Slow (SF12, 125 kHz, 4/8) | 3.5 s | 5.9 s | 13.8 s |
-| Long Fast (SF11, 250 kHz, 4/5) | 0.6 s | 1.0 s | 2.1 s |
-| Medium Fast (SF9, 250 kHz, 4/5) | 0.2 s | 0.3 s | 0.6 s |
-| Short Fast (SF7, 250 kHz, 4/5) | 0.05 s | 0.09 s | 0.2 s |
+| Long Slow (SF12, 125 kHz, 4/8) | 3.5 s | 5.9 s | 8.8 s |
+| Long Fast (SF11, 250 kHz, 4/5) | 0.6 s | 1.0 s | 1.3 s |
+| Medium Fast (SF9, 250 kHz, 4/5) | 0.2 s | 0.3 s | 0.4 s |
+| Short Fast (SF7, 250 kHz, 4/5) | 0.05 s | 0.09 s | 0.1 s |
 
 Text sent to everyone takes a little less, since it is not encrypted with public keys.
 Each relay repeats the packet, so multiply by the number of transmissions.
@@ -137,7 +137,7 @@ Offset  Size  Field
 
 | Type | Name | Length |
 |---|---|---|
-| `0x01` | `VOICE_PROFILE` | 16 + N (208 for voice model `0x0001`) |
+| `0x01` | `VOICE_PROFILE` | 16 + ⌈N/2⌉ (112 for voice model `0x0001`) |
 | `0x02` | `PROFILE_REQUEST` | 12 |
 | `0x03` | `PROFILE_STATUS` | 8 |
 
@@ -152,30 +152,37 @@ MUST be ignored when received.
 Offset  Size  Type      Field
 0       4               common header, type 0x01
 4       2     u16       model id (section 5)
-6       1     u8        encoding, 0x01 = int8 linear
+6       1     u8        encoding, 0x02 = 4-bit linear
 7       1     u8        dimension N, the number of values
 8       4     f32       scale
-12      N     i8[N]     quantised values
-12+N    4     u32       profile id
+12      M     u4[N]     quantised values, two in each byte
+12+M    4     u32       profile id
 ```
 
+M is ⌈N/2⌉. The first value is in the upper four bits of the first byte, the second
+in its lower four bits, and so on: in a hexadecimal dump each digit is one value, in
+order. If N is odd, the lower four bits of the last byte MUST be zero.
+
 The **profile id** is the CRC-32 of all preceding bytes of the packet (offsets 0
-to 11+N): polynomial 0x04C11DB7 reflected, initial value and final XOR
+to 11+M): polynomial 0x04C11DB7 reflected, initial value and final XOR
 0xFFFFFFFF, as in zlib, gzip and Ethernet. It both detects corruption and names
 the profile. The value 0 means "no profile" in requests; an encoder whose CRC
 comes out as 0 MUST NOT send that profile and SHOULD re-record.
 
 A receiver MUST reject the packet if:
 
-- the encoding is not `0x01`;
+- the encoding is not `0x02`;
 - the model id is 0;
-- N is not between 1 and 203;
+- N is 0;
 - N does not equal the dimension registered for the model id, when the receiver
   knows that model;
-- the length is not 16 + N;
-- the scale is not greater than zero, or binary32(scale × 127) is not at most 1000;
-- any quantised value is −128;
+- the length is not 16 + ⌈N/2⌉;
+- the scale is not greater than 0, or is greater than 100;
+- N is odd and the lower four bits of the last value byte are not zero;
 - the profile id is 0 or does not match.
+
+Encoding `0x01`, with one byte per value, was used by drafts of this version and is
+no longer valid.
 
 A receiver that does not support the model id MUST NOT use the profile.
 
@@ -183,20 +190,25 @@ A receiver that does not support the model id MUST NOT use the profile.
 
 ```
 peak  = max(|v[i]|)
-scale = binary32(peak / 127)             the division is done in binary64
-q[i]  = clamp(rint(v[i] / scale), −127, 127)
+scale = binary32(peak / 8.75)
+q[i]  = clamp(floor(v[i] / scale) + 8, 0, 15)
 ```
 
-The division `v[i] / scale` is done in binary64 and `rint` rounds halves to
-even. Encoders MUST follow this exactly: the same embedding has to produce the
-same profile id on every platform. An embedding cannot be encoded if it is all
-zero, contains a non-finite value, does not have the dimension of its model, or
-yields a scale that a receiver would reject. Real embeddings of model `0x0001` peak
-near 1. The limit of 1000 keeps forged ones from overflowing a synthesiser.
+Both divisions are done in binary64. Encoders MUST follow this exactly: the same
+embedding has to produce the same profile id on every platform. An embedding cannot
+be encoded if it is all zero, contains a non-finite value, does not have the
+dimension of its model, or yields a scale that a receiver would reject. Real
+embeddings of model `0x0001` have a scale near 0.1. The limit of 100 keeps forged
+ones from overflowing a synthesiser.
 
-**Dequantising.** `v[i] = binary32(q[i] × scale)`. The result MUST be given to
-the synthesiser as is. In particular it MUST NOT be normalised unless the voice
-model's registry entry says so, because its length carries information.
+The sixteen steps reach 8 steps to either side of zero, and the peak lies at 8.75.
+The few values beyond the last step are clipped, which costs less than making every
+step wider.
+
+**Dequantising.** `v[i] = binary32((q[i] − 7.5) × scale)`, the middle of the step.
+The result MUST be given to the synthesiser as is. In particular it MUST NOT be
+normalised unless the voice model's registry entry says so, because its length
+carries information.
 
 ### 3.2 PROFILE_REQUEST
 
@@ -246,7 +258,7 @@ these rules.
 
 `REPLY_BUDGET` means that a node can give its voice to at most 60 others in an hour.
 
-The delays are long because a profile takes up to 14 s on the slowest presets, and
+The delays are long because a profile takes up to 9 s on the slowest presets, and
 dozens of listeners may want it at the same time.
 
 Time is measured on a monotonic clock that keeps running while the device sleeps.
@@ -361,8 +373,8 @@ synthesiser that accepts the same embeddings keeps the id; retraining the
 encoder requires a new one. `models.json` pins the exact files of each model.
 
 To register a model, open a pull request that adds it to this table and to
-`models.json`, with test vectors. N may be at most 203, the largest value that
-fits into an encrypted direct message.
+`models.json`, with test vectors. N may be at most 255, the largest value that its
+field can hold.
 
 ## 6. Splitting text
 

@@ -56,7 +56,7 @@ receiving device, and no audio codes are ever sent over the radio.
 ## Path of a voice
 
 ```
- recording, 10 to 60 s ──▶ speaker encoder ──▶ 192 numbers ──▶ 208-byte profile
+ recording, 10 to 60 s ──▶ speaker encoder ──▶ 192 numbers ──▶ 112-byte profile
  (discarded afterwards)                                         (stored on own device)
                                                                       │ on request
  synthesiser ◀── 192 numbers ◀── profile cache in memory ◀────────────┘ if sharing is on

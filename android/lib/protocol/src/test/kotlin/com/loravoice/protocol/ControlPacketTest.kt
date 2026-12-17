@@ -36,19 +36,12 @@ class ControlPacketTest {
     }
 
     @Test
-    fun `quantising a decoded profile again gives the same profile`() {
-        repeat(200) {
-            val profile = profile()
-            assertEquals(profile, VoiceProfile.encode(profile.modelId, profile.embedding()))
-        }
-    }
-
-    @Test
     fun `quantising is off by at most half a step`() {
         val original = embedding()
         val profile = assertNotNull(VoiceProfile.encode(VoiceModels.ZONOS3_MINI, original))
         profile.embedding().forEachIndexed { index, value ->
-            assertEquals(original[index], value, profile.scale * 0.5001f)
+            val nearest = original[index].coerceIn(-8 * profile.scale, 8 * profile.scale)
+            assertEquals(nearest, value, profile.scale * 0.5001f)
         }
     }
 
@@ -66,10 +59,12 @@ class ControlPacketTest {
 
     @Test
     fun `profiles of unregistered models use any dimension that fits`() {
-        val largest = assertNotNull(VoiceProfile.encode(0x8001, FloatArray(VoiceProfile.MAX_DIMENSION) { 1f }))
-        assertEquals(219, largest.toByteArray().size)
-        assertEquals(largest, ControlPacket.parse(largest.toByteArray()))
-        assertFailsWith<IllegalArgumentException> { VoiceProfile.encode(0x8001, FloatArray(204) { 1f }) }
+        for ((dimension, size) in listOf(1 to 17, 2 to 17, 3 to 18, 254 to 143, 255 to 144)) {
+            val profile = assertNotNull(VoiceProfile.encode(0x8001, FloatArray(dimension) { 1f }))
+            assertEquals(size, profile.toByteArray().size)
+            assertEquals(profile, ControlPacket.parse(profile.toByteArray()))
+        }
+        assertFailsWith<IllegalArgumentException> { VoiceProfile.encode(0x8001, FloatArray(256) { 1f }) }
         assertFailsWith<IllegalArgumentException> { VoiceProfile.encode(1, FloatArray(191) { 1f }) }
     }
 

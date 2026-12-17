@@ -140,7 +140,7 @@ Decisions worth knowing:
 
 - Recordings are never written to storage. What you say exists as sound only until it
   is recognised, and your voice sample only until its profile is made.
-- Your voice profile, 208 bytes, is in the app's private storage and excluded from
+- Your voice profile, 112 bytes, is in the app's private storage and excluded from
   backups and transfers to a new phone. You can delete it at any time.
 - Nobody gets your profile by default. Even when shared, others can keep it after you
   withdraw it. See section 7 of the [protocol](../core/protocol.md).

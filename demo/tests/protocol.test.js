@@ -88,13 +88,13 @@ for (const s of scenarios) {
 
 test("time on air agrees with the table in section 2.2 of the specification", () => {
   const table = {
-    "Long Slow": [3.5, 5.9, 13.8],
-    "Long Fast": [0.6, 1.0, 2.1],
-    "Medium Fast": [0.2, 0.3, 0.6],
-    "Short Fast": [0.05, 0.09, 0.2],
+    "Long Slow": [3.5, 5.9, 8.8],
+    "Long Fast": [0.6, 1.0, 1.3],
+    "Medium Fast": [0.2, 0.3, 0.4],
+    "Short Fast": [0.05, 0.09, 0.1],
   };
   for (const [name, expected] of Object.entries(table)) {
-    [12, 60, 208].forEach((bytes, i) => {
+    [12, 60, 112].forEach((bytes, i) => {
       // The table is rounded to one digit, or to two below 0.1 s.
       const tolerance = expected[i] < 0.1 ? 0.005 : 0.05;
       const actual = airtime(bytes, PRESETS[name], { direct: true, control: bytes !== 60 });
@@ -109,7 +109,7 @@ test("the voices of the demo are valid packets with complete audio", () => {
   assert.equal(new Set(voices.map((v) => v.packet_hex)).size, voices.length);
   for (const voice of voices) {
     const bytes = lv.fromHex(voice.packet_hex);
-    assert.equal(bytes.length, 208);
+    assert.equal(bytes.length, 112);
     assert.equal(lv.parsePacket(bytes).type, "profile");
     assert.equal(voice.clips.length, demo.lines.length);
     for (const clip of [...voice.clips, voice.recording].filter(Boolean)) {

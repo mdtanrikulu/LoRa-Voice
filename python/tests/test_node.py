@@ -56,7 +56,7 @@ def test_request_profile_speech(mesh: Mesh) -> None:
     assert (request.sender, request.to) == (BOB, ANN)
     assert parse_packet(request.payload) == ProfileRequest(1, 0)
     assert (reply.sender, reply.to) == (ANN, BOB)
-    assert len(reply.payload) == 208
+    assert len(reply.payload) == 112
 
     ann.node.send("Another one.")
     mesh.time.run(30)

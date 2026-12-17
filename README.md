@@ -6,7 +6,7 @@ Talk over [Meshtastic](https://meshtastic.org) radios, without internet or serve
 
 Your speech is transcribed on your own device and sent as an ordinary text message.
 The receiver speaks it again, in your voice if you allow that. A voice fits into a
-single packet of 208 bytes, which is sent once and only to those who ask for it.
+single packet of 112 bytes, which is sent once and only to those who ask for it.
 
 ```
  "The bridge is open."                              "The bridge is open."
@@ -14,7 +14,7 @@ single packet of 208 bytes, which is sent once and only to those who ask for it.
    recognition            text, about 70 bytes          synthesis
     on device   ───────────────── LoRa ───────────────▶  on device
                                                              ▲
-                  voice profile, 208 bytes, once ────────────┘
+                  voice profile, 112 bytes, once ────────────┘
 ```
 
 **[Try the demo](https://mdtanrikulu.github.io/LoRa-Voice/)**: two simulated radios in your browser exchange text and voices, and

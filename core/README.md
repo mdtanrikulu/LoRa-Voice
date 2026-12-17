@@ -9,7 +9,7 @@ implement it, in open or closed source.
 | [`protocol.md`](protocol.md) | the normative specification |
 | [`test-vectors.json`](test-vectors.json) | packets and text splitting, byte for byte |
 | [`session-scenarios.json`](session-scenarios.json) | profile exchange, as event scripts |
-| [`models.json`](models.json) | voice model registry, pinned files, neutral voices |
+| [`models.json`](models.json) | voice model registry, pinned files and where they come from, neutral voices |
 | [`schema/`](schema) | JSON Schemas of the files above |
 | [`tools/generate.py`](tools/generate.py) | generates the two test files |
 

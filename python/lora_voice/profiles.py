@@ -1,6 +1,6 @@
 """The local user's own voice profile on disk.
 
-Only the 208-byte packet is stored, never the recording it was made from.
+Only the 112-byte packet is stored, never the recording it was made from.
 """
 
 from __future__ import annotations

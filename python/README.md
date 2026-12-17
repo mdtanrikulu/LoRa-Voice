@@ -91,7 +91,7 @@ sharing = ["!a1b2c3d4"]   # or "everyone"
 ```
 
 When a node hears you for the first time, it asks for your voice and gets a single packet of
-208 bytes. Your first message may wait up to ten seconds for it.
+112 bytes. Your first message may wait up to ten seconds for it.
 
 ## Commands
 
@@ -207,7 +207,7 @@ from lora_voice.protocol import ProfileSession, VoiceProfile, parse_packet, spli
 
 profile = VoiceProfile.from_embedding([0.1] * 192)
 assert parse_packet(profile.encode()) == profile
-assert len(profile.encode()) == 208
+assert len(profile.encode()) == 112
 
 session = ProfileSession(local_node=0x22, model_id=1)
 effects = session.on_text(sender=0x11, now=0.0, jitter=1.0)

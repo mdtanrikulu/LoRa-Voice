@@ -68,7 +68,7 @@
             "oneOf": [
               {
                 "type": "string",
-                "pattern": "^([0-9a-f]{2}){208}$"
+                "pattern": "^([0-9a-f]{2}){112}$"
               },
               {
                 "type": "null"
@@ -379,7 +379,7 @@
                       "oneOf": [
                         {
                           "type": "string",
-                          "pattern": "^([0-9a-f]{2}){208}$"
+                          "pattern": "^([0-9a-f]{2}){112}$"
                         },
                         {
                           "type": "null"

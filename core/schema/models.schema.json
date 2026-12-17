@@ -44,7 +44,7 @@
           "dimension": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 203
+            "maximum": 255
           },
           "normalise": {
             "type": "boolean"

@@ -10,7 +10,7 @@ Version 2 is a new start and does not interoperate with earlier code.
 
 ### Added
 
-- Protocol version 2: a voice fits in a single 208-byte packet, sent only on request.
+- Protocol version 2: a voice fits in a single 112-byte packet, sent only on request.
 - A normative specification with byte-exact test vectors, session scenarios, JSON
   Schemas and a registry of voice models with pinned checksums.
 - `native/`: a C library for speech synthesis and speaker encoding, shared by all

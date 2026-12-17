@@ -81,31 +81,32 @@ export function inspect(bytes) {
   }
 
   const modelId = model("The speaker encoder and synthesiser these values belong to.");
-  const encoding = field("Encoding", "u8", 1, "model", "How the values are packed. 1 means whole numbers from −127 to 127.", (at) => u8(at));
+  const encoding = field("Encoding", "u8", 1, "model", "How the values are packed. 2 means whole numbers from 0 to 15, two in each byte.", (at) => u8(at));
   const count = field("Dimension N", "u8", 1, "model", "How many values follow.", (at) => u8(at, String));
-  const scale = field("Scale", "f32", 4, "scale", "Multiply a value by this to get the original number back.", (at) => ({
+  const scale = field("Scale", "f32", 4, "scale", "The size of a step. Subtract 7.5 from a value and multiply by this to get the original number back, nearly.", (at) => ({
     raw: data.getFloat32(at, true),
     text: String(Number(data.getFloat32(at, true).toPrecision(6))),
   }));
   let values = null;
   if (count > 0) {
-    values = field("Values", `i8[${count}]`, count, "value", "The voice itself, measured from a recording.", (at) => {
-      const raw = new Int8Array(bytes.slice(at, at + count).buffer);
-      return { raw, text: `${count} numbers` };
-    });
+    const size = Math.ceil(count / 2);
+    values = field("Values", `u4[${count}]`, size, "value", "The voice itself, measured from a recording. Every digit is one number.", (at) => ({
+      raw: bytes.slice(at, at + size),
+      text: `${count} ${count === 1 ? "number" : "numbers"}`,
+    }));
   }
   const idAt = end;
   const id = field("Profile id", "u32", 4, "sum", "CRC-32 of everything before it. Finds damage, and names this voice.", (at) => u32(at, (n) => hex(n, 8)));
 
   if (count === undefined) fail("It ends before the number of values.");
-  if (encoding !== undefined && encoding !== 1) fail(`Encoding ${hex(encoding, 2)} is not 0x01.`);
+  if (encoding !== undefined && encoding !== 2) fail(`Encoding ${hex(encoding, 2)} is not 0x02.`);
   if (modelId === 0) fail("Model id 0 is reserved.");
-  if (count < 1 || count > 203) fail(`It announces ${count} values. Allowed are 1 to 203.`);
+  if (count === 0) fail("It announces no values.");
   if (modelId === 1 && count !== 192) fail(`Voice model 0x0001 has 192 values, not ${count}.`);
-  checkLength(16 + count);
+  checkLength(16 + Math.ceil(count / 2));
   if (!(scale > 0)) fail("The scale is not greater than zero.");
-  if (!(Math.fround(scale * 127) <= 1000)) fail("The scale is too large for a real voice.");
-  if (values?.includes(-128)) fail("One of the values is −128, which is not allowed.");
+  if (!(scale <= 100)) fail("The scale is too large for a real voice.");
+  if (count % 2 === 1 && values?.at(-1) & 15) fail("The unused half of the last value byte is not zero.");
   if (id === 0) fail("The profile id is 0, which means no profile.");
   const expected = crc32(bytes.subarray(0, idAt));
   if (id !== expected) fail(`The checksum is ${hex(expected, 8)}, but the packet says ${hex(id ?? 0, 8)}.`);

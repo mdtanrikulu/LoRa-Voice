@@ -62,8 +62,8 @@
             "type": "array",
             "items": {
               "type": "integer",
-              "minimum": -127,
-              "maximum": 127
+              "minimum": 0,
+              "maximum": 15
             },
             "minItems": 192,
             "maxItems": 192
@@ -75,7 +75,7 @@
           },
           "packet_hex": {
             "type": "string",
-            "pattern": "^([0-9a-f]{2}){208}$"
+            "pattern": "^([0-9a-f]{2}){112}$"
           },
           "decoded_f32le_hex": {
             "type": "string",
@@ -112,11 +112,11 @@
           },
           "packet_hex": {
             "type": "string",
-            "pattern": "^([0-9a-f]{2}){17,219}$"
+            "pattern": "^([0-9a-f]{2}){17,144}$"
           },
           "decoded_f32le_hex": {
             "type": "string",
-            "pattern": "^([0-9a-f]{2}){4,812}$"
+            "pattern": "^([0-9a-f]{2}){4,1020}$"
           }
         }
       }

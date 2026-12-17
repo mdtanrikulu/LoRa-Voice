@@ -12,3 +12,4 @@ record replaces it and the old one links to it.
 | [4](0004-one-native-library.md) | Share one native library between platforms | accepted |
 | [5](0005-moonshine.md) | Use Moonshine for speech recognition | accepted |
 | [6](0006-meshtastic-sdk-and-gpl.md) | Use the official Meshtastic libraries and the GPL | accepted |
+| [7](0007-four-bits-per-value.md) | Send a voice with four bits per value | accepted |

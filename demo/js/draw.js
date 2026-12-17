@@ -31,13 +31,16 @@ export const icons = {
     svg("0 0 20 20", '<path d="M3 5h14M3 10h14M3 15h8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>'),
 };
 
+/** How far the two values in a byte of a profile are from zero, from 0 to 1. Colours the bytes of a packet. */
+export const strength = (byte) => (Math.abs((byte >> 4) - 7.5) + Math.abs((byte & 15) - 7.5)) / 15;
+
 /** The 192 values of a profile as rays around a circle. */
 export function voicePrint(values, color) {
   const base = 58;
   let path = "";
   values.forEach((value, i) => {
     const angle = (i / values.length) * 2 * Math.PI - Math.PI / 2;
-    const tip = base + (value / 127) * 40;
+    const tip = base + (value / 7.5 - 1) * 40;
     const point = (r) => `${(100 + r * Math.cos(angle)).toFixed(1)} ${(100 + r * Math.sin(angle)).toFixed(1)}`;
     path += `M${point(base)}L${point(tip)}`;
   });

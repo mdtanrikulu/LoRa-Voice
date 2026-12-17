@@ -1,46 +1,63 @@
 # Voice evaluation
 
-This is the measurement behind the decision to send a voice as 192 one-byte
-numbers. It answers one question: how much of a voice survives in one packet?
+This is the measurement behind the decision to send a voice as 192 numbers of four bits
+each. The question is how much of a voice survives.
 
 ## Method
 
-Eight English voices from the ZONOS3-Mini default set each spoke two sentences,
-16 clips per condition, with the same seed and sampling settings:
+Seventeen of the sample voices that come with ZONOS3-Mini each spoke three English
+sentences, 51 clips per condition, with the same seeds and sampling settings. Thirteen
+voices are English. The other four are German, Hindi, Korean and Spanish.
 
-- **Reference clip**: the model hears codec tokens of the whole recording, its
-  highest-fidelity mode. The tokens of 10 seconds take about 2.2 kB when packed.
-- **Embedding**: the 192 numbers as 32-bit floats, 768 bytes.
-- **Voice profile**: the same numbers after the quantisation in
-  [section 3.1 of the protocol](../core/protocol.md#31-voice_profile), 208 bytes
-  as a complete packet.
+- *Similarity* is the cosine between the generated speech and the original recording,
+  as judged by two speaker verifiers that have nothing to do with ZONOS3-Mini:
+  WeSpeaker ResNet34 and CAM++. 1 is identical.
+- *Word errors* compare a Moonshine transcript of the generated speech with the input.
 
-*Similarity* is the cosine between the speaker embedding of the generated speech
-and that of the original recording. *Word error rate* compares a Moonshine
-transcript of the generated speech with the input text.
+For scale, two recordings of *different* English voices in this set have a mean
+similarity of 0.10 with both verifiers. The most alike pair reaches 0.66 and 0.63.
 
-## Results
+## How many bits a voice needs
 
-| Condition | Similarity, mean | Similarity, worst | Word error rate |
+39 clips of the English voices:
+
+| Voice sent as | Packet | Similarity, ResNet34 | Similarity, CAM++ | Word errors |
+|---|---|---|---|---|
+| 32-bit floats | 784 bytes | 0.753 | 0.767 | 6.6 % |
+| 8 bits per value, used in drafts | 208 bytes | 0.752 | 0.760 | 6.6 % |
+| **4 bits per value**, [as specified](../core/protocol.md#31-voice_profile) | **112 bytes** | **0.750** | **0.757** | **6.1 %** |
+| 3 bits per value | 88 bytes | 0.739 | 0.749 | 8.8 % |
+
+- Between 4 and 8 bits there is no measurable difference: −0.002 and −0.003, with 95 %
+  intervals that reach from −0.017 to +0.013.
+- Compared with the unquantised voice, 4 bits cost between nothing and 0.02 of similarity.
+- 3 bits are worse than 8 in word errors, by 0.7 to 4.0 points, and worse than floats with
+  both verifiers.
+
+The cosine between an embedding and what a receiver decodes is 0.9945 on average over
+all 30 sample voices, and 0.9923 at worst.
+
+The four other voices sometimes drift into their own language when they read English.
+Their word errors, 20 to 41 %, vary more by chance than by condition. Over all
+17 voices the difference between 4 and 8 bits is −0.007 and −0.009 in similarity, again
+within the noise.
+
+## One vector or a whole recording
+
+ZONOS3-Mini can also listen to a whole recording, its highest-fidelity mode, for which
+about 2.2 kB would have to be sent for 10 seconds. An earlier measurement with eight
+English voices and two sentences found the 192 numbers no worse. The similarity here comes
+from the model's own speaker encoder, which may favour the second row.
+
+| Condition | Similarity, mean | Similarity, worst | Word errors |
 |---|---|---|---|
 | Reference clip | 0.770 | 0.666 | 5.7 % |
-| Embedding | 0.795 | 0.673 | 6.3 % |
-| Voice profile | 0.811 | 0.696 | 5.8 % |
-
-For scale, recordings of two *different* speakers in this set have a mean
-similarity of 0.06 and at most 0.26. Quantising changes an embedding very little:
-the cosine between the original and the decoded values is at least 0.99997.
-
-On four ARM server cores the first audio was ready after 0.40 s on average, and
-generating took 0.63 s per second of speech.
+| 192 numbers as 32-bit floats | 0.795 | 0.673 | 6.3 % |
 
 ## Limits
 
-- The sample is small. Differences between the three rows are noise; the result
-  is that the profile is **not worse**, not that it is better.
-- The similarity score comes from the encoder that also produces the embedding,
-  which may favour the last two rows. An independent speaker verifier and a
-  listening test would be stronger evidence.
-- English only, with clean studio recordings. Phone microphones and other
-  languages were not measured.
+- Nobody has listened to the clips in a controlled test. Speaker verifiers do not hear
+  everything that people do.
+- All sentences are English, and the recordings are clean studio ones. Phone
+  microphones and other languages were not measured.
 - Speed on phones was not measured by this project.

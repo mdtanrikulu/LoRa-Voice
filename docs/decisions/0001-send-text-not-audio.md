@@ -14,7 +14,8 @@ at most 232 bytes of data if it goes to everyone, and 220 if it is encrypted for
 | Text, plus a voice profile sent once | about 70 bytes, 1 packet | yes |
 
 **Decision.** Transcribe on the sender, synthesise on the receiver, and transfer
-a 208-byte voice profile once per pair of nodes.
+a 208-byte voice profile once per pair of nodes. Since [decision 7](0007-four-bits-per-value.md)
+it has 112 bytes.
 
 **Consequences.** A sentence costs one packet, and people without LoRa-Voice can
 read it. Every device needs a speech recogniser and a synthesiser. Recognition
