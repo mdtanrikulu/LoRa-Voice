@@ -1,5 +1,7 @@
 # LoRa-Voice
 
+**Voice communication over LoRa, powered by a neural codec language model (NCLM)**
+
 Talk over [Meshtastic](https://meshtastic.org) radios, without internet or servers.
 
 Your speech is transcribed on your own device and sent as an ordinary text message.

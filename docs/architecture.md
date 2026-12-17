@@ -44,6 +44,10 @@ honest: two independent implementations have to agree with the same test files.
                                                    loudspeaker
 ```
 
+The current voice model, ZONOS3-Mini, is a neural codec language model (NCLM): it reads
+text and predicts the audio codes that a decoder turns into sound. It runs only on the
+receiving device, and no audio codes are ever sent over the radio.
+
 ## Path of a voice
 
 ```
