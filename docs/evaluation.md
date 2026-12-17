@@ -1,7 +1,8 @@
 # Voice evaluation
 
-This is the measurement behind the decision to send a voice as 192 numbers of four bits
-each. The question is how much of a voice survives.
+These are the measurements behind two decisions: to send a voice as 192 numbers of four
+bits each, and to use smaller model files than the published ones. The question in both
+cases is how much of a voice survives.
 
 ## Method
 
@@ -19,7 +20,7 @@ similarity of 0.10 with both verifiers. The most alike pair reaches 0.66 and 0.6
 
 ## How many bits a voice needs
 
-39 clips of the English voices:
+With the smaller model files, 39 clips of the English voices:
 
 | Voice sent as | Packet | Similarity, ResNet34 | Similarity, CAM++ | Word errors |
 |---|---|---|---|---|
@@ -41,6 +42,31 @@ The four other voices sometimes drift into their own language when they read Eng
 Their word errors, 20 to 41 %, vary more by chance than by condition. Over all
 17 voices the difference between 4 and 8 bits is −0.007 and −0.009 in similarity, again
 within the noise.
+
+## Smaller model files
+
+The [registry](../core/models.json) lists two files that were made from the published
+ones by storing some matrices with 8 bits per value. With voices of 8 bits, English:
+
+| | Published files | Smaller files |
+|---|---|---|
+| Download, with the speaker encoder | 1161 MB | 867 MB |
+| Similarity, ResNet34 and CAM++ | 0.751, 0.760 | 0.752, 0.760 |
+| Word errors | 40 of 702 | 46 of 702 |
+| Memory, after loading and at most | 1382 MB, 1474 MB | 846 MB, 965 MB |
+| Time to load | 2.3 to 3.3 s | 1.0 s |
+| First audio after | 0.40 s | 0.28 to 0.31 s |
+| Computing per second of speech | 0.55 to 0.60 s | 0.37 to 0.39 s |
+
+Memory and times are from four ARM server cores that had nothing else to do.
+
+The part that decides what is said and how gave exactly the same audio codes in all 16
+clips where we compared them. In the sound made from the same codes, the difference is
+30 dB quieter than the speech. The recogniser misheard a few more words, which is more than chance
+(0.3 to 1.6 points) but less than the choice of the voice makes.
+
+Storing the rest of the backbone with eight bits would save only 58 MB more. With six bits
+in both files, word errors rose by 4 points, so that was not done.
 
 ## One vector or a whole recording
 

@@ -89,6 +89,12 @@ install(TARGETS loravoice_tts
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES include/loravoice_tts.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 
+option(LORAVOICE_BUILD_TOOLS "Build the tool that makes the smaller model files" OFF)
+if(LORAVOICE_BUILD_TOOLS AND NOT ANDROID)
+    add_executable(shrink_model tools/shrink_model.cpp)
+    target_link_libraries(shrink_model PRIVATE ggml)
+endif()
+
 option(LORAVOICE_BUILD_TESTS "Build the native tests" ${PROJECT_IS_TOP_LEVEL})
 if(LORAVOICE_BUILD_TESTS AND NOT ANDROID)
     enable_testing()

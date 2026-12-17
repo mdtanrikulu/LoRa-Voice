@@ -236,7 +236,7 @@ def test_models_path(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixt
 def test_models_verify_names_what_is_missing(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["models", "verify"]) == 1
     errors = capsys.readouterr().err
-    assert "backbone-ptq.gguf" in errors
+    assert "backbone-ptq-out8.gguf" in errors
     assert "small-streaming/encoder.ort" in errors
     assert main(["models", "verify", "--no-listen"]) == 1
     assert "small-streaming" not in capsys.readouterr().err

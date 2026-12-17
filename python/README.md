@@ -21,7 +21,7 @@ implementation of the [LoRa-Voice protocol](../core/protocol.md).
 You need
 
 - Linux or macOS with Python 3.10 or newer,
-- about 1.5 GB of disk space for the models and 2 GB of free memory,
+- about 1 GB of disk space for the models and 1.5 GB of free memory,
 - a Meshtastic device that is set up and connected by USB, network or Bluetooth,
 - a microphone and a loudspeaker, better a headset.
 

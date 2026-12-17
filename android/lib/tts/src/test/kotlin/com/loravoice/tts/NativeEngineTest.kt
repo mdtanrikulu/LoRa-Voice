@@ -25,8 +25,8 @@ import kotlin.test.assertTrue
 class NativeEngineTest {
     private lateinit var models: File
 
-    private val backbone get() = models.resolve("backbone-ptq.gguf")
-    private val decoder get() = models.resolve("zac-keep2.gguf")
+    private val backbone get() = models.resolve("backbone-ptq-out8.gguf")
+    private val decoder get() = models.resolve("zac-keep2-q8.gguf")
     private val encoder get() = models.resolve("spk-encoder.gguf")
 
     @Before

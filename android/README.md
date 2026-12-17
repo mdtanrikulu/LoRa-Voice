@@ -19,8 +19,8 @@ To use it:
 - A 64-bit ARM processor. To speak messages, it also needs the dot product and
   half precision instructions (`asimddp`, `asimdhp` in `/proc/cpuinfo`), which came
   with ARMv8.2. Without them the app still sends and shows messages, but is silent.
-- About 1.3 GB of storage for the models. The voice model stays in memory while the
-  node runs, which takes more than 1 GB.
+- About 1 GB of storage for the models. The voice model stays in memory while the
+  node runs, which takes about 1 GB.
 - A radio with Meshtastic firmware that is paired with no other phone at the
   moment: a radio talks to one app at a time.
 

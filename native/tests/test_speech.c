@@ -57,8 +57,8 @@ int main(void) {
         return 77;
     }
     char backbone[4096], decoder[4096], encoder[4096];
-    snprintf(backbone, sizeof backbone, "%s/backbone-ptq.gguf", dir);
-    snprintf(decoder, sizeof decoder, "%s/zac-keep2.gguf", dir);
+    snprintf(backbone, sizeof backbone, "%s/backbone-ptq-out8.gguf", dir);
+    snprintf(decoder, sizeof decoder, "%s/zac-keep2-q8.gguf", dir);
     snprintf(encoder, sizeof encoder, "%s/spk-encoder.gguf", dir);
 
     int lines = 0;

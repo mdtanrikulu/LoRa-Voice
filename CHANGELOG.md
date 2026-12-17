@@ -15,6 +15,8 @@ Version 2 is a new start and does not interoperate with earlier code.
   Schemas and a registry of voice models with pinned checksums.
 - `native/`: a C library for speech synthesis and speaker encoding, shared by all
   platforms.
+- Smaller versions of two model files, 867 MB in all instead of 1161 MB, and the tool
+  `shrink_model` that makes them. They need a third less memory and computing.
 - Voice sharing settings: nobody (the default), everyone, or chosen nodes.
 - Half-duplex operation, so that devices do not transcribe their own loudspeaker.
 - A limit for the values in voice profiles, because extreme ones crashed the engine.

@@ -14,6 +14,10 @@ to include the corresponding licence texts.
 | [Meshtastic Python](https://github.com/meshtastic/python) | radio access, Python | GPL-3.0-only, so the Python program as a whole can only be distributed under version 3 |
 | [Meshtastic SDK](https://github.com/meshtastic/meshtastic-sdk) | radio access, Android | GPL-3.0-or-later |
 
+Two of the voice model's files are changed versions of Zyphra's weights, made with
+[`native/tools/shrink_model.cpp`](native/tools/shrink_model.cpp) and published in this
+project's releases, also under Apache-2.0. `core/models.json` names the originals.
+
 `core/models.json` contains one small piece of a third-party work: the neutral voice,
 an embedding of the voice *AmericanFemale* from ZONOS3-Mini, in this project's packet
 format. Unlike the weights it is under the MIT licence, whose text is in

@@ -18,17 +18,25 @@
       "files": [
         {
           "role": "backbone",
-          "name": "backbone-ptq.gguf",
-          "url": "https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/2921b8821772b0bd10a04456863d21abf9d2f283/gguf/backbone-ptq.gguf",
-          "size": 663150624,
-          "sha256": "66fceb6d73a8c30bde80249e4112bb308380ab7f3384fa11c8e4048115e4ceec"
+          "name": "backbone-ptq-out8.gguf",
+          "url": "https://github.com/mdtanrikulu/LoRa-Voice/releases/download/models-1/backbone-ptq-out8.gguf",
+          "size": 623809920,
+          "sha256": "8b7edefb15f1f173b2e064cff54ce768f4c46ce969f8bea014f9affec6afabfc",
+          "made_from": {
+            "url": "https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/2921b8821772b0bd10a04456863d21abf9d2f283/gguf/backbone-ptq.gguf",
+            "sha256": "66fceb6d73a8c30bde80249e4112bb308380ab7f3384fa11c8e4048115e4ceec"
+          }
         },
         {
           "role": "decoder",
-          "name": "zac-keep2.gguf",
-          "url": "https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/2921b8821772b0bd10a04456863d21abf9d2f283/gguf/zac-keep2.gguf",
-          "size": 452325440,
-          "sha256": "834e5b70b88294afc3c702a478487e0664dcc6b574c16fc6167d72444aabeafd"
+          "name": "zac-keep2-q8.gguf",
+          "url": "https://github.com/mdtanrikulu/LoRa-Voice/releases/download/models-1/zac-keep2-q8.gguf",
+          "size": 198286720,
+          "sha256": "6e12a87dce961e42d6a680f7359ef1f77b70d7a1249a6ba8bc1d92c2c33e4fcc",
+          "made_from": {
+            "url": "https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/2921b8821772b0bd10a04456863d21abf9d2f283/gguf/zac-keep2.gguf",
+            "sha256": "834e5b70b88294afc3c702a478487e0664dcc6b574c16fc6167d72444aabeafd"
+          }
         },
         {
           "role": "speaker-encoder",

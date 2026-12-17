@@ -211,7 +211,7 @@ def embed_speaker(encoder: Path, recording: Recording) -> tuple[float, ...]:
 class SpeechEngine:
     """A loaded voice model.
 
-    Loading takes a moment and about 1.5 GB of memory, so keep one instance. It may
+    Loading takes a moment and about 1 GB of memory, so keep one instance. It may
     be shared between threads; synthesis calls run one after the other.
     """
 
