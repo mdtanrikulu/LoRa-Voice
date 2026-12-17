@@ -1,0 +1,397 @@
+<!doctype html>
+<!-- Created by tools/build_spec.js from core/protocol.md and tools/spec-template.html. Edit those. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LoRa-Voice protocol, version 2</title>
+<meta name="description" content="The complete LoRa-Voice protocol: text messages, three small control packets and the rules for exchanging voices.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffcf33'/%3E%3Cpath d='M7 13v6M12 8v16M17 11v10M22 6v20M27 13v6' stroke='%230b2b33' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preload" href="../fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="spec.css">
+<script type="module" src="spec.js"></script>
+</head>
+<body>
+
+<header class="scene">
+  <svg class="land" viewBox="0 0 1440 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <circle class="sun" cx="1090" cy="300" r="120"/>
+    <path class="far" d="M0 470 150 380 250 430 420 300 560 420 690 360 850 450 1010 320 1170 430 1290 370 1440 450V800H0Z"/>
+    <path class="far-light" d="M420 300 560 420 470 392 440 360ZM1010 320 1170 430 1070 400 1040 366ZM150 380 250 430 190 418Z"/>
+    <path class="mid" d="M0 520C150 440 300 450 450 530S760 610 900 550 1220 440 1440 510V800H0Z"/>
+    <path class="near" d="M0 560C160 500 330 520 480 610S880 690 1010 610 1290 510 1440 560V800H0Z"/>
+  </svg>
+  <nav aria-label="Project">
+    <strong><a href="../">LoRa-Voice</a></strong>
+    <span><a href="../">Demo</a><a href="https://github.com/mdtanrikulu/LoRa-Voice">Source on GitHub</a></span>
+  </nav>
+  <div class="title">
+    <h1>Plain text and three small packets</h1>
+    <p>That is the whole LoRa-Voice protocol, version 2. This page has everything you need to build your own.</p>
+  </div>
+  <div class="family" id="family">
+    <a class="radio" href="#section-3-2"><b>Request</b><span>“Whose voice is this?”</span><div class="cells" data-packet="request"></div><small>12 bytes</small></a>
+    <a class="radio" href="#section-3-3"><b>Status</b><span>“No change” or “not shared”</span><div class="cells" data-packet="status"></div><small>8 bytes</small></a>
+    <a class="radio" href="#section-3-1"><b>Voice profile</b><span>How someone sounds, sent once</span><div class="cells" data-packet="profile"></div><small>208 bytes</small></a>
+  </div>
+</header>
+
+<section class="band path" aria-labelledby="path-title">
+  <h2 id="path-title">Build one in six steps</h2>
+  <p class="lead">Each step works and can be tested without the next. For the first three, test files tell you when it is right, in any programming language.</p>
+  <ol>
+    <li><a href="#section-6">Split text</a><span>Check against <a href="https://github.com/mdtanrikulu/LoRa-Voice/blob/main/core/test-vectors.json">test vectors</a></span></li>
+    <li><a href="#section-3">Read and write packets</a><span>Same file, byte for byte</span></li>
+    <li><a href="#section-4">Decide when to ask and answer</a><span>Check against <a href="https://github.com/mdtanrikulu/LoRa-Voice/blob/main/core/session-scenarios.json">session scenarios</a></span></li>
+    <li><a href="#section-2">Connect a radio</a><span>Meshtastic ports 1 and 256</span></li>
+    <li><a href="#section-5">Add speech</a><span>Recognition and a voice model</span></li>
+    <li><a href="#section-4-4">Close the microphone</a><span>While the loudspeaker plays</span></li>
+  </ol>
+</section>
+
+<div class="doc">
+  <details class="contents" id="contents" open>
+    <summary>Contents</summary>
+    <nav aria-label="Contents"><ol>
+<li class="level-2"><a href="#section-1"><span>1</span> Overview</a></li>
+<li class="level-3"><a href="#section-1-1"><span>1.1</span> Terms</a></li>
+<li class="level-2"><a href="#section-2"><span>2</span> Transport binding</a></li>
+<li class="level-3"><a href="#section-2-1"><span>2.1</span> Text messages</a></li>
+<li class="level-3"><a href="#section-2-2"><span>2.2</span> Airtime</a></li>
+<li class="level-2"><a href="#section-3"><span>3</span> Control packets</a></li>
+<li class="level-3"><a href="#section-3-1"><span>3.1</span> VOICE_PROFILE</a></li>
+<li class="level-3"><a href="#section-3-2"><span>3.2</span> PROFILE_REQUEST</a></li>
+<li class="level-3"><a href="#section-3-3"><span>3.3</span> PROFILE_STATUS</a></li>
+<li class="level-2"><a href="#section-4"><span>4</span> Profile exchange</a></li>
+<li class="level-3"><a href="#section-4-1"><span>4.1</span> Constants</a></li>
+<li class="level-3"><a href="#section-4-2"><span>4.2</span> Requester</a></li>
+<li class="level-3"><a href="#section-4-3"><span>4.3</span> Responder</a></li>
+<li class="level-3"><a href="#section-4-4"><span>4.4</span> Speaking</a></li>
+<li class="level-2"><a href="#section-5"><span>5</span> Voice model registry</a></li>
+<li class="level-2"><a href="#section-6"><span>6</span> Splitting text</a></li>
+<li class="level-2"><a href="#section-7"><span>7</span> Privacy and security</a></li>
+<li class="level-2"><a href="#section-8"><span>8</span> Conformance</a></li>
+<li class="level-2"><a href="#section-9"><span>9</span> Versioning</a></li>
+    </ol></nav>
+  </details>
+  <main>
+<p>Status: stable. This document is normative. Everything needed to write an interoperable implementation is in this directory:</p>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table>
+<thead><tr><th>File</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/mdtanrikulu/LoRa-Voice/blob/main/core/protocol.md"><code>protocol.md</code></a></td><td>this specification</td></tr>
+<tr><td><a href="https://github.com/mdtanrikulu/LoRa-Voice/blob/main/core/test-vectors.json"><code>test-vectors.json</code></a></td><td>byte-exact codec and text-splitting vectors</td></tr>
+<tr><td><a href="https://github.com/mdtanrikulu/LoRa-Voice/blob/main/core/session-scenarios.json"><code>session-scenarios.json</code></a></td><td>event scripts for the profile exchange state machine</td></tr>
+<tr><td><a href="https://github.com/mdtanrikulu/LoRa-Voice/blob/main/core/models.json"><code>models.json</code></a></td><td>registry of voice models, with pinned files and checksums</td></tr>
+<tr><td><a href="https://github.com/mdtanrikulu/LoRa-Voice/blob/main/core/schema/"><code>schema/</code></a></td><td>JSON Schemas for the three files above</td></tr>
+</tbody></table></div>
+<p>The key words <b class="key">MUST</b>, <b class="key">MUST NOT</b>, <b class="key">SHOULD</b>, <b class="key">SHOULD NOT</b> and <b class="key">MAY</b> are to be interpreted as described in RFC 2119 and RFC 8174 when they appear in capitals.</p>
+<section>
+<h2 id="section-1"><a href="#section-1"><span>1</span> Overview</a></h2>
+<p>LoRa-Voice carries speech over a <a href="https://meshtastic.org">Meshtastic</a> mesh without sending audio. The sender transcribes speech and sends the text. The receiver speaks that text in the sender's voice, using a <strong>voice profile</strong>: a 208-byte packet describing how the sender sounds, transferred once.</p>
+<figure class="panel sequence" aria-label="How Bob gets Alice's voice">
+  <div class="ends"><b>Alice</b><b>Bob</b></div>
+  <ol>
+    <li><p>Speaks. The device turns it into text</p><div class="arrow right"><b>Text message</b><small>to everyone</small></div><p>Has no voice for Alice yet</p></li>
+    <li><p></p><div class="arrow left"><b>Request</b><small>12 bytes, to Alice only</small></div><p>Asks for it</p></li>
+    <li><p>Is sharing a voice</p><div class="arrow right thick"><b>Voice profile</b><small>208 bytes, to Bob only</small></div><p>Keeps it, and speaks the text in Alice's voice</p></li>
+    <li><p>Speaks again</p><div class="arrow right"><b>Text message</b><small>to everyone</small></div><p>Speaks at once. Nothing to ask for</p></li>
+  </ol>
+  <figcaption><a href="../">Watch and hear it in the demo</a></figcaption>
+</figure>
+<p>Text messages are ordinary Meshtastic text messages, so nodes without LoRa-Voice can read and answer them.</p>
+<h3 id="section-1-1"><a href="#section-1-1"><span>1.1</span> Terms</a></h3>
+<ul>
+<li><strong>Node</strong>: a Meshtastic device, identified by a 32-bit node number.</li>
+<li><strong>Voice model</strong>: a speech synthesiser together with the speaker encoder that produces its embeddings. Embeddings of different voice models are not interchangeable. <a href="#section-5">Section 5</a> lists the registry.</li>
+<li><strong>Speaker embedding</strong>: the vector a speaker encoder computes from a recording.</li>
+<li><strong>Voice profile</strong>: a speaker embedding, quantised and packed for the radio.</li>
+</ul>
+</section>
+<section>
+<h2 id="section-2"><a href="#section-2"><span>2</span> Transport binding</a></h2>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table>
+<thead><tr><th></th><th>Text</th><th>Control packets (<a href="#section-3">section 3</a>)</th></tr></thead>
+<tbody>
+<tr><td>Meshtastic port</td><td><code>TEXT_MESSAGE_APP</code> (1)</td><td><code>PRIVATE_APP</code> (256)</td></tr>
+<tr><td>Payload</td><td>UTF-8 text</td><td>binary, <a href="#section-3">section 3</a></td></tr>
+<tr><td>Destination</td><td>broadcast or a node</td><td>a node, never broadcast</td></tr>
+<tr><td><code>want_ack</code></td><td><b class="key">SHOULD</b> be set</td><td><b class="key">SHOULD</b> be set</td></tr>
+<tr><td>Maximum payload</td><td>200 bytes</td><td>219 bytes</td></tr>
+</tbody></table></div>
+<p>These limits are lower than Meshtastic's <code>DATA_PAYLOAD_LEN</code> of 233 bytes, which firmware does not accept in full: with its own header, the fields it adds and public-key encryption, 220 bytes remain for a direct text message and 219 for a control packet. 200 leaves some room for future fields. Receivers <b class="key">MUST</b> accept text of any length the radio delivers.</p>
+<p>Delivery, retransmission and duplicate suppression are the mesh's job. This protocol adds no acknowledgements, sequence numbers or fragmentation of its own.</p>
+<p><code>PRIVATE_APP</code> is shared by unrelated applications. A receiver <b class="key">MUST</b> silently ignore any payload on that port that does not parse according to <a href="#section-3">section 3</a>.</p>
+<p>An implementation <b class="key">MUST</b> send and accept messages on one configured channel, and <b class="key">SHOULD</b> let the user choose it. Messages on other channels <b class="key">MUST</b> be ignored.</p>
+<p><strong>Direct messages.</strong> Firmware encrypts direct messages with the recipient's public key on its own, unless it has no keys (for example in licensed amateur mode). Three rules follow:</p>
+<ul>
+<li>Such messages are delivered marked as channel 0, which is also the number of the primary channel. They <b class="key">MUST</b> be recognised by the <code>pki_encrypted</code> field of the mesh packet, not by the channel number, and accepted whatever channel is configured.</li>
+<li>The radio refuses a direct message when it does not know the recipient's key. A refused request counts as sent and unanswered, and a refused reply counts as sent.</li>
+<li>When the radio knows the public key of a control packet's sender, the packet <b class="key">MUST</b> be ignored unless it was encrypted with public keys. Otherwise anybody on the channel could answer in the name of that node.</li>
+</ul>
+<p>Control packets that are not addressed to the local node, and any message whose sender number is 0 or 0xFFFFFFFF, <b class="key">MUST</b> be ignored.</p>
+<h3 id="section-2-1"><a href="#section-2-1"><span>2.1</span> Text messages</a></h3>
+<p>A text message carries one or more spoken sentences. Its payload <b class="key">MUST</b> be valid, non-empty UTF-8 of at most 200 bytes, without any LoRa-Voice header. A receiver <b class="key">MUST</b> ignore text that is empty or not valid UTF-8. It <b class="key">SHOULD</b> also ignore reactions: messages whose <code>emoji</code> field is not 0, which Meshtastic apps attach to earlier ones.</p>
+<p>Text longer than 200 bytes <b class="key">MUST</b> be sent as several messages, each valid on its own. Implementations <b class="key">MUST</b> split it with the algorithm in <a href="#section-6">section 6</a>, so that the same speech yields the same messages everywhere. Messages <b class="key">MUST</b> be sent in order.</p>
+<h3 id="section-2-2"><a href="#section-2-2"><span>2.2</span> Airtime</a></h3>
+<p>Approximate time on air per hop, for a direct message including Meshtastic's header, protobuf and encryption overhead:</p>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table>
+<thead><tr><th>Preset</th><th>12-byte request</th><th>60-byte text</th><th>208-byte profile</th></tr></thead>
+<tbody>
+<tr><td>Long Slow (SF12, 125 kHz, 4/8)</td><td>3.6 s</td><td>6.2 s</td><td>13.8 s</td></tr>
+<tr><td>Long Fast (SF11, 250 kHz, 4/5)</td><td>0.6 s</td><td>1.0 s</td><td>2.1 s</td></tr>
+<tr><td>Medium Fast (SF9, 250 kHz, 4/5)</td><td>0.2 s</td><td>0.3 s</td><td>0.6 s</td></tr>
+<tr><td>Short Fast (SF7, 250 kHz, 4/5)</td><td>0.05 s</td><td>0.09 s</td><td>0.2 s</td></tr>
+</tbody></table></div>
+<p>Each relay repeats the packet, so multiply by the number of transmissions.</p>
+<figure class="panel" id="airtime">
+  <h4>Work out the time on air</h4>
+  <div class="controls">
+    <label class="field"><span class="label">Payload: <output id="air-bytes"></output></span><input type="range" id="air-size" min="1" max="219" value="208"></label>
+    <label class="field"><span class="label">Transmissions: <output id="air-hops"></output></span><input type="range" id="air-count" min="1" max="8" value="1"></label>
+  </div>
+  <div id="air-bars"></div>
+  <figcaption>Transmissions are the first one and every relay that repeats it. Nobody nearby can send during this time.</figcaption>
+</figure>
+</section>
+<section>
+<h2 id="section-3"><a href="#section-3"><span>3</span> Control packets</a></h2>
+<p>All multi-byte integers and floats are <strong>little-endian</strong>. Floats are IEEE 754 binary32. Every control packet starts with the same four bytes:</p>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table>
+<thead><tr><th>Offset</th><th>Size</th><th>Field</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>2</td><td>magic, 0x4C 0x56 (&quot;LV&quot;)</td></tr>
+<tr><td>2</td><td>1</td><td>protocol version, 0x02</td></tr>
+<tr><td>3</td><td>1</td><td>packet type</td></tr>
+</tbody></table></div>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table>
+<thead><tr><th>Type</th><th>Name</th><th>Length</th></tr></thead>
+<tbody>
+<tr><td><code>0x01</code></td><td><code>VOICE_PROFILE</code></td><td>16 + N (208 for voice model <code>0x0001</code>)</td></tr>
+<tr><td><code>0x02</code></td><td><code>PROFILE_REQUEST</code></td><td>12</td></tr>
+<tr><td><code>0x03</code></td><td><code>PROFILE_STATUS</code></td><td>8</td></tr>
+</tbody></table></div>
+<p>A receiver <b class="key">MUST</b> ignore a packet, without replying, when the magic, version or type is unknown, when its length is not exactly the one defined here, or when any field fails the checks below. <em>Reserved</em> fields <b class="key">MUST</b> be sent as zero and <b class="key">MUST</b> be ignored when received.</p>
+<figure class="panel lab" id="inspector">
+  <h4>Take a packet apart</h4>
+  <div class="row" id="samples"></div>
+  <div class="hex" id="bytes"></div>
+  <p id="judgement" aria-live="polite"></p>
+  <div class="fields" id="fields"></div>
+  <form class="field" id="paste">
+    <label class="label" for="paste-hex">Check a packet from your own program</label>
+    <textarea id="paste-hex" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    <small>Hexadecimal. Spaces and 0x are fine. Nothing you paste leaves this page.</small>
+  </form>
+</figure>
+<h3 id="section-3-1"><a href="#section-3-1"><span>3.1</span> VOICE_PROFILE</a></h3>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table>
+<thead><tr><th>Offset</th><th>Size</th><th>Type</th><th>Field</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>4</td><td></td><td>common header, type 0x01</td></tr>
+<tr><td>4</td><td>2</td><td>u16</td><td>model id (<a href="#section-5">section 5</a>)</td></tr>
+<tr><td>6</td><td>1</td><td>u8</td><td>encoding, 0x01 = int8 linear</td></tr>
+<tr><td>7</td><td>1</td><td>u8</td><td>dimension N, the number of values</td></tr>
+<tr><td>8</td><td>4</td><td>f32</td><td>scale</td></tr>
+<tr><td>12</td><td>N</td><td>i8[N]</td><td>quantised values</td></tr>
+<tr><td>12+N</td><td>4</td><td>u32</td><td>profile id</td></tr>
+</tbody></table></div>
+<p>The <strong>profile id</strong> is the CRC-32 of all preceding bytes of the packet (offsets 0 to 11+N): polynomial 0x04C11DB7 reflected, initial value and final XOR 0xFFFFFFFF, as in zlib, gzip and Ethernet. It both detects corruption and names the profile. The value 0 means &quot;no profile&quot; in requests; an encoder whose CRC comes out as 0 <b class="key">MUST NOT</b> send that profile and <b class="key">SHOULD</b> re-record.</p>
+<p>A receiver <b class="key">MUST</b> reject the packet if:</p>
+<ul>
+<li>the encoding is not <code>0x01</code>;</li>
+<li>the model id is 0;</li>
+<li>N is not between 1 and 203;</li>
+<li>N does not equal the dimension registered for the model id, when the receiver knows that model;</li>
+<li>the length is not 16 + N;</li>
+<li>the scale is not greater than zero, or binary32(scale × 127) is not at most 1000;</li>
+<li>any quantised value is −128;</li>
+<li>the profile id is 0 or does not match.</li>
+</ul>
+<p>A receiver that does not support the model id <b class="key">MUST NOT</b> use the profile.</p>
+<p><strong>Quantising.</strong> Given a finite, non-zero embedding <code>v</code> of N binary32 values:</p>
+<pre tabindex="0">peak  = max(|v[i]|)
+scale = binary32(peak / 127)             the division is done in binary64
+q[i]  = clamp(rint(v[i] / scale), −127, 127)</pre>
+<p>The division <code>v[i] / scale</code> is done in binary64 and <code>rint</code> rounds halves to even. Encoders <b class="key">MUST</b> follow this exactly: the same embedding has to produce the same profile id on every platform. An embedding cannot be encoded if it is all zero, contains a non-finite value, does not have the dimension of its model, or yields a scale that a receiver would reject. Real embeddings of model <code>0x0001</code> peak near 1. The limit of 1000 keeps forged ones from overflowing a synthesiser.</p>
+<p><strong>Dequantising.</strong> <code>v[i] = binary32(q[i] × scale)</code>. The result <b class="key">MUST</b> be given to the synthesiser as is. In particular it <b class="key">MUST NOT</b> be normalised unless the voice model's registry entry says so, because its length carries information.</p>
+<h3 id="section-3-2"><a href="#section-3-2"><span>3.2</span> PROFILE_REQUEST</a></h3>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table>
+<thead><tr><th>Offset</th><th>Size</th><th>Type</th><th>Field</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>4</td><td></td><td>common header, type 0x02</td></tr>
+<tr><td>4</td><td>2</td><td>u16</td><td>model id the requester can use</td></tr>
+<tr><td>6</td><td>2</td><td>u16</td><td>reserved</td></tr>
+<tr><td>8</td><td>4</td><td>u32</td><td>profile id the requester already holds, or 0</td></tr>
+</tbody></table></div>
+<h3 id="section-3-3"><a href="#section-3-3"><span>3.3</span> PROFILE_STATUS</a></h3>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table>
+<thead><tr><th>Offset</th><th>Size</th><th>Type</th><th>Field</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>4</td><td></td><td>common header, type 0x03</td></tr>
+<tr><td>4</td><td>1</td><td>u8</td><td>status</td></tr>
+<tr><td>5</td><td>3</td><td>u8[3]</td><td>reserved</td></tr>
+</tbody></table></div>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table>
+<thead><tr><th>Status</th><th>Name</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>0x01</code></td><td><code>UNCHANGED</code></td><td>the profile id in the request is current</td></tr>
+<tr><td><code>0x02</code></td><td><code>UNAVAILABLE</code></td><td>the node shares no profile for the requested model</td></tr>
+</tbody></table></div>
+<p>A packet with any other status <b class="key">MUST</b> be ignored.</p>
+</section>
+<section>
+<h2 id="section-4"><a href="#section-4"><span>4</span> Profile exchange</a></h2>
+<p>Every node acts as a <strong>requester</strong> for the voices it hears and as a <strong>responder</strong> for its own. <a href="https://github.com/mdtanrikulu/LoRa-Voice/blob/main/core/session-scenarios.json"><code>session-scenarios.json</code></a> holds executable examples of these rules.</p>
+<figure class="panel" id="timeline">
+  <h4>How often does a radio ask?</h4>
+  <p>Somebody sends a text every minute for ten days. These are all the control packets that causes.</p>
+  <div id="lanes"></div>
+  <ul class="marks"><li class="m-request">Request</li><li class="m-voice">Voice arrives</li><li class="m-unchanged">Unchanged</li><li class="m-unavailable">Unavailable</li><li class="m-deleted">Voice deleted</li></ul>
+  <figcaption>Calculated with the state machine behind this demo, which passes all session scenarios. The time scale is logarithmic.</figcaption>
+</figure>
+<h3 id="section-4-1"><a href="#section-4-1"><span>4.1</span> Constants</a></h3>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table>
+<thead><tr><th>Name</th><th>Value</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>REQUEST_JITTER</code></td><td>random, 0.5 s to 3 s</td><td>delay before a request</td></tr>
+<tr><td><code>REPLY_WINDOW</code></td><td>900 s</td><td>how long a reply is accepted</td></tr>
+<tr><td><code>RETRY_DELAYS</code></td><td>300 s, 900 s, 86 400 s</td><td>pause after the first, second and third unanswered request</td></tr>
+<tr><td><code>REQUEST_BUDGET</code></td><td>60 per 3 600 s</td><td>requests to all nodes together</td></tr>
+<tr><td><code>UNAVAILABLE_HOLD</code></td><td>3 600 s</td><td>pause after <code>UNAVAILABLE</code></td></tr>
+<tr><td><code>PROFILE_FRESH</code></td><td>86 400 s</td><td>age at which a profile is checked again</td></tr>
+<tr><td><code>PROFILE_MAX_AGE</code></td><td>604 800 s</td><td>age at which a profile is deleted</td></tr>
+<tr><td><code>REPLY_INTERVAL</code></td><td>240 s</td><td>pause between two replies to the same node</td></tr>
+<tr><td><code>REPLY_BUDGET</code></td><td>60 per 3 600 s</td><td>replies to all nodes together</td></tr>
+</tbody></table></div>
+<p><code>REPLY_BUDGET</code> means that a node can give its voice to at most 60 others in an hour.</p>
+<p>The delays are long because a profile takes up to 14 s on the slowest presets, and dozens of listeners may want it at the same time.</p>
+<p>Time is measured on a monotonic clock that keeps running while the device sleeps. A period of length d that starts at time t has ended at time t + d exactly. The only exception is the reply window, which includes its last instant.</p>
+<h3 id="section-4-2"><a href="#section-4-2"><span>4.2</span> Requester</a></h3>
+<p>For each remote node a requester keeps: the cached profile and the time it was last confirmed, the number of unanswered requests, the time of the last request, the end of the reply window, and the end of an <code>UNAVAILABLE</code> hold.</p>
+<p>Requesters and responders <b class="key">MUST</b> limit the number of nodes they keep state for. They <b class="key">SHOULD</b> first drop nodes for which nothing is pending: no cached profile, open reply window, retry delay, hold or reply interval.</p>
+<p><strong>When a text message arrives</strong> from node X, and X is not the local node, the requester <b class="key">MUST</b> send X a <code>PROFILE_REQUEST</code>, unless:</p>
+<ol>
+<li>a profile of X is cached and was confirmed less than <code>PROFILE_FRESH</code> ago; or</li>
+<li>an <code>UNAVAILABLE</code> hold for X has not ended; or</li>
+<li>k ≥ 1 requests to X are unanswered, and the k-th of the <code>RETRY_DELAYS</code> has not passed since the last of them; or</li>
+<li><code>REQUEST_BUDGET</code> is used up: 60 requests have times less than 3 600 s in the past or in the future. Cancelled requests do not count; answered ones do.</li>
+</ol>
+<p>When the third delay has passed, the count of unanswered requests restarts at zero.</p>
+<p>The request is addressed to X alone and carries the id of the cached profile, or 0. It is handed to the radio after waiting <code>REQUEST_JITTER</code>, so that the nodes that heard the same broadcast do not all answer at once. This planned moment is the <em>time of the request</em> in all rules, and the request counts as unanswered from the decision on. There is therefore never more than one scheduled request per node. The reply window opens at the decision and closes <code>REPLY_WINDOW</code> after the time of the request; a retry extends it.</p>
+<p>Requests are only ever triggered by incoming text. An implementation <b class="key">MUST NOT</b> request profiles on a timer or from nodes it merely sees on the mesh. Nodes that cannot or do not want to speak <b class="key">MUST NOT</b> send requests.</p>
+<p><strong>When a <code>VOICE_PROFILE</code> or <code>PROFILE_STATUS</code> arrives</strong> from X, the requester <b class="key">MUST</b> ignore it if no reply window for X is open, if it is a <code>VOICE_PROFILE</code> for another model than the requested one, or if it is <code>UNCHANGED</code> and no profile of X is cached. An ignored packet changes nothing; in particular the window stays open. Any other reply closes the window, resets the count of unanswered requests and cancels a request to X that is scheduled but not yet sent. Then:</p>
+<ul>
+<li><code>VOICE_PROFILE</code>: cache it, replacing any older one, and mark it confirmed now.</li>
+<li><code>UNCHANGED</code>: mark the cached profile confirmed now.</li>
+<li><code>UNAVAILABLE</code>: delete the cached profile and start an <code>UNAVAILABLE_HOLD</code>. This is how a user who stops sharing gets their voice removed from other nodes.</li>
+</ul>
+<p><strong>Expiry.</strong> A cached profile that was last confirmed <code>PROFILE_MAX_AGE</code> ago or earlier <b class="key">MUST</b> be deleted and <b class="key">MUST NOT</b> be used.</p>
+<p>A requester <b class="key">SHOULD</b> bound its cache and evict the profile that has not been spoken with for the longest time. It <b class="key">MUST NOT</b> write profiles to permanent storage unless the user asked for it.</p>
+<h3 id="section-4-3"><a href="#section-4-3"><span>4.3</span> Responder</a></h3>
+<p><strong>When a <code>PROFILE_REQUEST</code> arrives</strong> from node X, the responder <b class="key">MUST</b> ignore it if X is the local node, if it sent a reply to X less than <code>REPLY_INTERVAL</code> ago, or if <code>REPLY_BUDGET</code> is used up: it sent 60 replies less than 3 600 s ago. Otherwise it sends X alone exactly one reply, at once. The first rule that applies decides:</p>
+<ol>
+<li><code>UNAVAILABLE</code>, if the user does not share their voice with X, or has no profile for the requested model;</li>
+<li><code>UNCHANGED</code>, if the requested id equals the id of the current profile;</li>
+<li><code>VOICE_PROFILE</code>.</li>
+</ol>
+<p>When the user records a new voice or changes who may have it, the next request is answered accordingly. Nothing is sent on the change itself.</p>
+<p>Sharing <b class="key">MUST</b> be off until the user turns it on. Implementations <b class="key">SHOULD</b> also offer to restrict sharing to chosen nodes.</p>
+<p>A node that neither shares nor speaks does not have to answer requests.</p>
+<h3 id="section-4-4"><a href="#section-4-4"><span>4.4</span> Speaking</a></h3>
+<p>A receiver speaks a text message with the sender's cached profile if it has one, even if the profile is no longer fresh, and with a neutral voice otherwise. It <b class="key">MAY</b> hold back a node's first message for up to 10 s while its first request is outstanding, and <b class="key">MUST</b> then speak it regardless.</p>
+<p>A neutral voice <b class="key">MUST NOT</b> be the voice of another person on the mesh, including the local user. <a href="https://github.com/mdtanrikulu/LoRa-Voice/blob/main/core/models.json"><code>models.json</code></a> provides one for each registered model.</p>
+<p>A node <b class="key">MUST NOT</b> speak its own messages.</p>
+<p><strong>Half duplex.</strong> While a device plays synthesised speech, and for a short time after (300 ms is <b class="key">RECOMMENDED</b>), it <b class="key">MUST</b> discard microphone input. Otherwise it transcribes its own loudspeaker and sends the text back.</p>
+<p>This does not help when <em>another</em> device speaks within earshot: its speech is transcribed and sent again, and two such devices can keep each other talking. Implementations <b class="key">MUST</b> tell their users to use headsets, or to let only one device listen, when several are in the same room.</p>
+</section>
+<section>
+<h2 id="section-5"><a href="#section-5"><span>5</span> Voice model registry</a></h2>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table>
+<thead><tr><th>Model id</th><th>Voice model</th><th>Dimension</th><th>Normalise</th></tr></thead>
+<tbody>
+<tr><td><code>0x0000</code></td><td>reserved</td><td></td><td></td></tr>
+<tr><td><code>0x0001</code></td><td>ZONOS3-Mini with the MECT-B2 (<code>ownmect_s2</code>) speaker encoder</td><td>192</td><td>no</td></tr>
+<tr><td><code>0x0002</code>–<code>0x7FFF</code></td><td>unassigned</td><td></td><td></td></tr>
+<tr><td><code>0x8000</code>–<code>0xFFFF</code></td><td>private use and experiments</td><td></td><td></td></tr>
+</tbody></table></div>
+<p>An id names a <em>speaker encoder and the synthesiser trained with it</em>. A new synthesiser that accepts the same embeddings keeps the id; retraining the encoder requires a new one. <a href="https://github.com/mdtanrikulu/LoRa-Voice/blob/main/core/models.json"><code>models.json</code></a> pins the exact files of each model.</p>
+<p>To register a model, open a pull request that adds it to this table and to <a href="https://github.com/mdtanrikulu/LoRa-Voice/blob/main/core/models.json"><code>models.json</code></a>, with test vectors. N may be at most 203, the largest value that fits into an encrypted direct message.</p>
+</section>
+<section>
+<h2 id="section-6"><a href="#section-6"><span>6</span> Splitting text</a></h2>
+<p>Input: a string and a limit L, 200 unless stated otherwise. &quot;Bytes&quot; are UTF-8 bytes. L is at least 4.</p>
+<p><strong>Whitespace</strong> is exactly: U+0009 to U+000D, U+0020, U+0085, U+00A0, U+2028, U+2029, U+3000. <strong>Terminators</strong> are <code>.</code> <code>!</code> <code>?</code> <code>…</code> (U+2026), <code>。</code> (U+3002), <code>！</code> (U+FF01), <code>？</code> (U+FF1F). The last three are <strong>wide terminators</strong>.</p>
+<ol>
+<li>Replace every run of whitespace with one U+0020, and remove it from both ends.</li>
+<li>If the string is empty, stop.</li>
+<li>If it is at most L bytes long, output it and stop.</li>
+<li>Let P be the longest prefix of at most L bytes that does not cut a code point.</li>
+<li>Find the cut, using the first rule that applies:
+<ol>
+<li><strong>Sentence.</strong> The longest prefix of P that is at least ⌈L/2⌉ bytes long and ends with a wide terminator, or with another terminator that is followed, in the whole string, by U+0020.</li>
+<li><strong>Word.</strong> If the code point after P is U+0020, cut after P. Otherwise cut before the last U+0020 in P, if there is one.</li>
+<li><strong>Code point.</strong> Cut after P.</li>
+</ol></li>
+<li>Output the part before the cut. Remove it, and one U+0020 if it comes next.</li>
+<li>Continue with step 2.</li>
+</ol>
+<p>Input that contains unpaired surrogates is not valid and <b class="key">MUST</b> be rejected.</p>
+<p>The algorithm deliberately ignores grapheme clusters: in text without spaces a combining mark or a joined emoji can end up in the next message.</p>
+<figure class="panel" id="splitter">
+  <h4>Try the splitter</h4>
+  <div class="row" id="split-samples"></div>
+  <label class="field"><span class="label">Text</span><textarea id="split-text" rows="5"></textarea></label>
+  <label class="field"><span class="label">Limit: <output id="split-bytes"></output></span><input type="range" id="split-limit" min="4" max="200" value="200"></label>
+  <ol id="split-result" aria-live="polite"></ol>
+</figure>
+</section>
+<section>
+<h2 id="section-7"><a href="#section-7"><span>7</span> Privacy and security</a></h2>
+<p>A voice profile is biometric data: anyone who holds it can make a machine speak in that person's voice. The rules above exist for that reason: sharing is off by default, profiles are sent only on request and only to the requester, and they are not stored without consent. Implementers should also know the limits:</p>
+<ul>
+<li>Anyone who has the channel key can read traffic that is not encrypted with public keys. Meshtastic's default channel uses a key everybody knows.</li>
+<li>The sender of a broadcast is not authenticated. Anyone with the channel key can send text in another node's name, and it will be spoken in that node's voice. Replies are authenticated only when the radio knows the sender's public key. Synthesised speech in a familiar voice is therefore <strong>not</strong> proof of identity, and user interfaces <b class="key">MUST NOT</b> present it as such.</li>
+<li>A request tells the responder that someone heard them, and a status reply reveals that a node runs LoRa-Voice.</li>
+<li>The profile id is a checksum, not a signature.</li>
+<li>Withdrawing a voice is slow and voluntary. Other nodes learn of it when they next refresh, after a day or more, and drop an unconfirmed profile after a week. A modified node can keep it for ever.</li>
+<li>The budgets limit how much airtime a flood of forged packets can trigger. They also mean that such a flood can keep honest nodes from getting a profile.</li>
+<li>Text comes from the radio and is untrusted. It <b class="key">MUST</b> be treated as plain text, not as markup for the synthesiser, and control characters <b class="key">MUST</b> be removed before it is displayed or spoken.</li>
+</ul>
+<p>Implementations <b class="key">MUST</b> obtain the consent of the person whose voice is recorded.</p>
+</section>
+<section>
+<h2 id="section-8"><a href="#section-8"><span>8</span> Conformance</a></h2>
+<p>An implementation conforms to version 2 if it</p>
+<ol>
+<li>produces and parses the packets in <a href="https://github.com/mdtanrikulu/LoRa-Voice/blob/main/core/test-vectors.json"><code>test-vectors.json</code></a> byte for byte, and rejects the ones listed as invalid;</li>
+<li>splits the texts in <a href="https://github.com/mdtanrikulu/LoRa-Voice/blob/main/core/test-vectors.json"><code>test-vectors.json</code></a> as given;</li>
+<li>passes <a href="https://github.com/mdtanrikulu/LoRa-Voice/blob/main/core/session-scenarios.json"><code>session-scenarios.json</code></a>, if it speaks messages in their sender's voice. A node that only shares its own voice needs the scenarios that contain no <code>text</code> event; and</li>
+<li>follows the half-duplex rule in <a href="#section-4-4">section 4.4</a>.</li>
+</ol>
+<p>A <strong>text-only</strong> node, which sends transcribed speech but neither speaks nor shares, needs only sections <a href="#section-2">2</a> and <a href="#section-6">6</a>.</p>
+<p><a href="https://github.com/mdtanrikulu/LoRa-Voice/blob/main/core/README.md"><code>core/README.md</code></a> explains the format of both files.</p>
+</section>
+<section>
+<h2 id="section-9"><a href="#section-9"><span>9</span> Versioning</a></h2>
+<p>The version byte changes when old receivers would misread new packets. New packet types, status codes and model ids do not change it, since receivers ignore what they do not know. Receivers <b class="key">MUST</b> ignore versions they do not implement.</p>
+<p>Version 1 was a development format that moved codec tokens in many packets. It was never released, starts with the byte 0x01, and is ignored by version 2 receivers because the magic differs.</p>
+</section>
+  </main>
+</div>
+
+
+
+
+
+
+<footer class="band">
+  <a href="../">Demo</a>
+  <a href="https://github.com/mdtanrikulu/LoRa-Voice">LoRa-Voice on GitHub</a>
+  <a href="https://github.com/mdtanrikulu/LoRa-Voice/blob/main/core/protocol.md">This text as Markdown</a>
+  <p>The text of the specification is created from <code>core/protocol.md</code> and licensed under Apache-2.0, so anyone can implement it, in open or closed source. The figures are explanations and not part of it. This page makes no connections to other servers and stores nothing. Meshtastic is a registered trademark of Meshtastic LLC; this project is not affiliated with it.</p>
+</footer>
+</body>
+</html>
