@@ -37,6 +37,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /** Runs the real SDK against its fake transport, in real time since the SDK has threads of its own. */
 class MeshtasticRadioTest {
@@ -149,6 +151,40 @@ class MeshtasticRadioTest {
         assertEquals(2, packet.channel)
         assertTrue(packet.want_ack)
         assertEquals("grüß dich".encodeUtf8(), packet.decoded?.payload)
+    }
+
+    @Test
+    fun `texts keep the distance that the firmware demands, and control packets pass them`() = test {
+        coroutineScope {
+            val start = TimeSource.Monotonic.markNow()
+            launch { radio.sendText("one") }
+            sentOn(PortNum.TEXT_MESSAGE_APP)
+            val second = launch { radio.sendText("two") }
+            radio.sendControl(NodeId(ANN), byteArrayOf(1))
+            assertTrue(second.isActive)
+            second.join()
+            assertTrue(start.elapsedNow() >= 2.seconds)
+        }
+    }
+
+    @Test
+    fun `a radio that never answered is not called lost`() = runBlocking {
+        val scope = CoroutineScope(Dispatchers.Default)
+        try {
+            val radio = MeshtasticRadio(scope) {
+                val unreachable = object : RadioTransport by transport {
+                    override suspend fun connect(): Unit = throw IllegalStateException("out of range")
+                }
+                RadioLink(unreachable) {}
+            }
+            val states = CopyOnWriteArrayList<RadioState>()
+            scope.launch(start = CoroutineStart.UNDISPATCHED) { radio.state.collect { states += it } }
+            radio.connect("address")
+            delay(5_000)
+            assertFalse(RadioState.Reconnecting in states, states.toString())
+        } finally {
+            scope.cancel()
+        }
     }
 
     @Test

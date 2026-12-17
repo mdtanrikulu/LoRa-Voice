@@ -21,24 +21,26 @@
     <string name="radio_change">Change</string>
     <string name="radio_dialog_title">Radios nearby</string>
     <string name="radio_scanning">Looking for Meshtastic radios. Switch yours on and keep it close.</string>
-    <string name="radio_scan_failed">Cannot look for radios. Switch Bluetooth on and allow this app to use it.</string>
+    <string name="radio_scan_failed">Cannot look for radios. Switch Bluetooth on and allow this app to use it. If it is on, wait half a minute before you try again.</string>
     <string name="radio_signal">Signal %1$d dBm</string>
 
     <string name="status_stopped">Stopped</string>
     <string name="status_starting">Starting. Loading the models takes a moment.</string>
-    <string name="status_radio_connecting">Connecting to the radio</string>
+    <string name="status_radio_connecting">Connecting to the radio. It has to be on and near.</string>
     <string name="status_radio_reconnecting">Connection to the radio lost. Trying again.</string>
     <string name="status_radio_firmware">The firmware of the radio is too old. Update it with the Meshtastic app or web flasher.</string>
     <string name="status_radio_unreachable">The radio does not answer. Check that it is on and near, and that no other app is connected to it.</string>
     <string name="status_connected">Connected</string>
     <string name="status_listening">Listening. Speak, and it will be sent.</string>
+    <string name="status_listening_offline">Listening, but nothing can be sent until the radio is connected.</string>
     <string name="status_muted">Microphone off</string>
     <string name="status_microphone_starting">Preparing the microphone</string>
-    <string name="status_no_microphone">The microphone is not allowed. You can type.</string>
+    <string name="status_no_microphone">The microphone is not allowed. You can type. If you allow it now, press Stop and Start again.</string>
     <string name="status_speaking">Speaking a message of %1$s</string>
     <string name="status_blocked">Another app or a call is using the sound. Messages will be spoken afterwards.</string>
     <string name="status_heard">You: %1$s</string>
     <string name="status_cannot_speak">This phone cannot speak messages. Its processor lacks instructions that the voice needs. Sending and reading work.</string>
+    <string name="problem_hearing_model">The speech recognition for your language is not installed. Get it in the settings.</string>
     <string name="problem_listening">The microphone or speech recognition does not work right now.</string>
     <string name="problem_speaking">The last message could not be spoken.</string>
     <string name="problem_no_radio">Choose a radio first.</string>
@@ -51,9 +53,11 @@
     <string name="message_send">Send</string>
     <string name="messages_empty">Messages appear here. They are not stored.</string>
     <string name="message_from_me">You</string>
+    <string name="message_direct">%1$s, to you alone</string>
     <string name="message_sending">Sending</string>
     <string name="message_heard">Heard by another node</string>
     <string name="message_not_confirmed">Not confirmed</string>
+    <string name="message_not_sent">Not sent, the radio did not take it</string>
     <string name="message_unspoken">Not spoken</string>
     <string name="voice_is_no_proof">A familiar voice or name does not prove who sent a message.</string>
 

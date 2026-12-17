@@ -9,6 +9,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -17,6 +18,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.MeshPacket
@@ -35,6 +38,8 @@ import org.meshtastic.sdk.send
 import org.meshtastic.sdk.transport.ble.BleResilience
 import org.meshtastic.sdk.transport.ble.BleTransport
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /** A connection that has not been opened yet. [release] frees it for good. */
 internal class RadioLink(val transport: RadioTransport, val release: () -> Unit)
@@ -65,7 +70,15 @@ public class MeshtasticRadio internal constructor(
 
     @Volatile
     private var client: RadioClient? = null
+
+    /** Whether the radio at the current address has answered before. */
+    @Volatile
+    private var wasConnected = false
     private var session: Job? = null
+
+    /** Held by whoever sends a text. Others wait in the order in which they came. */
+    private val textTurn = Mutex()
+    private var nextText: TimeMark? = null
 
     override fun connect(address: String) {
         synchronized(this) {
@@ -82,9 +95,16 @@ public class MeshtasticRadio internal constructor(
         ending?.cancelAndJoin()
     }
 
-    override suspend fun sendText(text: String): Delivery = send {
-        text(text)
-        channel(ChannelIndex(this@MeshtasticRadio.channel))
+    override suspend fun sendText(text: String): Delivery = textTurn.withLock {
+        nextText?.let { delay(-it.elapsedNow()) }
+        try {
+            send {
+                text(text)
+                channel(ChannelIndex(this@MeshtasticRadio.channel))
+            }
+        } finally {
+            nextText = TimeSource.Monotonic.markNow() + TEXT_INTERVAL
+        }
     }
 
     override suspend fun sendControl(to: NodeId, payload: ByteArray): Delivery = send {
@@ -107,6 +127,7 @@ public class MeshtasticRadio internal constructor(
 
     private suspend fun run(address: String) {
         mutableState.value = RadioState.Connecting
+        wasConnected = false
         val link = open(address)
         val client = RadioClient.Builder()
             .transport(link.transport)
@@ -163,6 +184,7 @@ public class MeshtasticRadio internal constructor(
     private fun stateOf(connection: ConnectionState, node: Int?, channels: List<Channel>): RadioState? =
         when (connection) {
             ConnectionState.Connected -> {
+                wasConnected = true
                 node?.let { RadioState.Connected(NodeId(it), channels.mapNotNull(::describe)) }
             }
 
@@ -177,7 +199,7 @@ public class MeshtasticRadio internal constructor(
             }
 
             is ConnectionState.Reconnecting, is ConnectionState.DeviceSleeping -> {
-                RadioState.Reconnecting
+                if (wasConnected) RadioState.Reconnecting else RadioState.Connecting
             }
 
             // Setting up, for the first time or again: whatever was shown before still holds.
@@ -232,6 +254,9 @@ public class MeshtasticRadio internal constructor(
     public companion object {
         private const val INCOMING_BUFFER = 64
         private const val PUBLIC_KEY_SIZE = 32
+
+        /** Firmware refuses a text within two seconds of the last one. */
+        private val TEXT_INTERVAL = 2.5.seconds
 
         // As the SDK's integration guide advises for Bluetooth: the radio needs about three seconds to notice that a
         // phone is gone.

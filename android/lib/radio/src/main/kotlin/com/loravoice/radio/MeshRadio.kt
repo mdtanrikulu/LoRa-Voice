@@ -32,7 +32,8 @@ public interface MeshRadio {
 
     /**
      * Hands a text of at most 200 UTF-8 bytes to the radio, for everyone on the channel. Messages go out in the order
-     * of these calls.
+     * of these calls, and at least two and a half seconds apart, since the firmware refuses faster ones. So this may
+     * take a while.
      *
      * @throws RadioException if the radio is not connected or refuses the message.
      */
@@ -61,7 +62,7 @@ public class RadioException(message: String, cause: Throwable? = null) : Excepti
 public sealed interface RadioState {
     public data object Disconnected : RadioState
 
-    /** Connecting for the first time. */
+    /** Connecting for the first time, for as long as it takes. */
     public data object Connecting : RadioState
 
     public data class Connected(val localNode: NodeId, val channels: List<RadioChannel>) : RadioState

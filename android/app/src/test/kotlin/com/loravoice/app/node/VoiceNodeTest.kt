@@ -272,6 +272,28 @@ class VoiceNodeTest {
     }
 
     @Test
+    fun `a missing model is not taken for a broken microphone`() = runTest {
+        val me = Person(this, ANN)
+        me.ear.isModelMissing = true
+        runCurrent()
+        assertEquals(SoundProblem.HEARING_MODEL_MISSING, me.node.sound.value.problem)
+        me.ear.isModelMissing = false
+        advanceTimeBy(VoiceNode.RETRY_LISTENING + 1)
+        assertTrue(me.node.sound.value.isListening)
+        assertNull(me.node.sound.value.problem)
+    }
+
+    @Test
+    fun `a message to this node alone is marked`() = runTest {
+        val me = Person(this, ANN)
+        runCurrent()
+        me.radio.incoming.emit(MeshMessage.Text(BOB, "psst", isDirect = true))
+        me.hear("all of you")
+        runCurrent()
+        assertEquals(listOf(true, false), me.node.messages.value.map { it.isDirect })
+    }
+
+    @Test
     fun `messages wait while the phone may not speak, and the radio goes on`() = runTest {
         val me = Person(this, ANN)
         runCurrent()
@@ -359,13 +381,13 @@ class VoiceNodeTest {
     }
 
     @Test
-    fun `a message without connection is not confirmed`() = runTest {
+    fun `a message without connection is not sent`() = runTest {
         val me = Person(this, ANN)
         runCurrent()
         me.radio.state.value = RadioState.Reconnecting
         me.node.send("anyone?")
         runCurrent()
-        assertEquals(DeliveryState.NOT_CONFIRMED, me.node.messages.value.single().delivery)
+        assertEquals(DeliveryState.NOT_SENT, me.node.messages.value.single().delivery)
         me.radio.state.value = RadioState.Connected(ANN, emptyList())
         me.node.send("alone?")
         runCurrent()

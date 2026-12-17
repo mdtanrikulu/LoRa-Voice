@@ -192,7 +192,11 @@ private fun MessageCard(message: ChatMessage, state: MainState) {
     ) {
         Column(Modifier.padding(12.dp)) {
             Text(
-                text = message.from?.let(state::nameOf) ?: stringResource(R.string.message_from_me),
+                text = when {
+                    message.from == null -> stringResource(R.string.message_from_me)
+                    message.isDirect -> stringResource(R.string.message_direct, state.nameOf(message.from))
+                    else -> state.nameOf(message.from)
+                },
                 style = MaterialTheme.typography.labelMedium,
             )
             Text(message.text)
@@ -201,6 +205,7 @@ private fun MessageCard(message: ChatMessage, state: MainState) {
                     ChatMessage.DeliveryState.SENDING -> R.string.message_sending
                     ChatMessage.DeliveryState.HEARD -> R.string.message_heard
                     ChatMessage.DeliveryState.NOT_CONFIRMED -> R.string.message_not_confirmed
+                    ChatMessage.DeliveryState.NOT_SENT -> R.string.message_not_sent
                 }
                 Text(stringResource(text), style = MaterialTheme.typography.labelSmall)
             }
@@ -217,23 +222,27 @@ private fun SoundStatus(state: MainState) {
     val sound = node.sound
     val speaker = sound.speakingFor
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val isConnected = node.radio is RadioState.Connected
         val text = when {
             speaker != null -> stringResource(R.string.status_speaking, state.nameOf(speaker))
             !node.canListen -> stringResource(R.string.status_no_microphone)
             node.isMuted -> stringResource(R.string.status_muted)
+            sound.isListening && !isConnected -> stringResource(R.string.status_listening_offline)
             sound.isListening -> stringResource(R.string.status_listening)
-            sound.problem == SoundProblem.LISTENING_FAILED -> null
-            else -> stringResource(R.string.status_microphone_starting)
+            sound.problem == null -> stringResource(R.string.status_microphone_starting)
+            else -> null
         }
         text?.let { StatusText(it) }
         // Changes several times a second, which would keep a screen reader talking over the user.
         sound.heard?.let { Text(stringResource(R.string.status_heard, it)) }
         if (sound.isBlocked) StatusText(stringResource(R.string.status_blocked))
-        when (sound.problem) {
-            SoundProblem.LISTENING_FAILED -> StatusText(stringResource(R.string.problem_listening), isError = true)
-            SoundProblem.SPEAKING_FAILED -> StatusText(stringResource(R.string.problem_speaking), isError = true)
-            null -> Unit
+        val problem = when (sound.problem) {
+            SoundProblem.HEARING_MODEL_MISSING -> R.string.problem_hearing_model
+            SoundProblem.LISTENING_FAILED -> R.string.problem_listening
+            SoundProblem.SPEAKING_FAILED -> R.string.problem_speaking
+            null -> null
         }
+        problem?.let { StatusText(stringResource(it), isError = true) }
         val note = if (node.canSpeak) R.string.voice_is_no_proof else R.string.status_cannot_speak
         Text(
             text = stringResource(note),

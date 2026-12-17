@@ -44,6 +44,8 @@ data class ChatMessage(
     val from: NodeId?,
     val text: String,
     val delivery: DeliveryState?,
+    /** Somebody sent it to this node alone. */
+    val isDirect: Boolean = false,
     /** It should have been spoken, but was not and will not be. */
     val isUnspoken: Boolean = false,
 ) {
@@ -53,8 +55,11 @@ data class ChatMessage(
         /** Another node confirmed or repeated it. */
         HEARD,
 
-        /** The radio did not take it, or no other node reported hearing it. */
+        /** No other node reported hearing it. */
         NOT_CONFIRMED,
+
+        /** The radio did not take it. */
+        NOT_SENT,
     }
 }
 
@@ -71,7 +76,7 @@ data class SoundState(
     val problem: SoundProblem? = null,
 )
 
-enum class SoundProblem { LISTENING_FAILED, SPEAKING_FAILED }
+enum class SoundProblem { HEARING_MODEL_MISSING, LISTENING_FAILED, SPEAKING_FAILED }
 
 /**
  * A LoRa-Voice node: sends what the user says, and speaks what others send in their voices.
@@ -201,7 +206,7 @@ class VoiceNode(
                 val text = DisplayText.clean(message.text)
                 if (text.isEmpty()) return
                 val id = nextId.incrementAndGet()
-                show(ChatMessage(id, message.from, text, delivery = null))
+                show(ChatMessage(id, message.from, text, delivery = null, isDirect = message.isDirect))
                 if (mouth == null) return
                 val request = session.onText(message.from, now) {
                     random.nextLong(ProfileTiming.MIN_REQUEST_JITTER, ProfileTiming.MAX_REQUEST_JITTER + 1)
@@ -233,7 +238,7 @@ class VoiceNode(
         val delivery = try {
             radio.sendText(message.text)
         } catch (_: RadioException) {
-            return setDelivery(message.id, ChatMessage.DeliveryState.NOT_CONFIRMED)
+            return setDelivery(message.id, ChatMessage.DeliveryState.NOT_SENT)
         }
         scope.launch {
             val state =
@@ -251,6 +256,8 @@ class VoiceNode(
                     ear.listen(onStarted).collect(::onHeard)
                 } catch (e: CancellationException) {
                     throw e
+                } catch (_: HearingModelMissingException) {
+                    mutableSound.update { state -> state.copy(problem = SoundProblem.HEARING_MODEL_MISSING) }
                 } catch (_: Exception) {
                     mutableSound.update { state -> state.copy(problem = SoundProblem.LISTENING_FAILED) }
                 } finally {

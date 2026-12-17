@@ -44,6 +44,8 @@ private fun Navigation() {
     val isOnboarded = settings?.isOnboarded ?: return
     val navigation = rememberNavController()
     val scope = rememberCoroutineScope()
+    // The second of two quick taps must not close the last screen, which would leave nothing but a blank one.
+    val goBack: () -> Unit = { if (navigation.previousBackStackEntry != null) navigation.popBackStack() }
     // Finishing the setup changes the start of the graph, which brings the user to the main screen.
     NavHost(navigation, startDestination = if (isOnboarded) Route.MAIN else Route.PERMISSIONS) {
         composable(Route.PERMISSIONS) {
@@ -51,17 +53,17 @@ private fun Navigation() {
         }
         composable(Route.MODELS) {
             SetupModelsScreen(
-                onBack = navigation::popBackStack,
+                onBack = goBack,
                 onContinue = { navigation.navigate(Route.VOICE) },
             )
         }
         composable(Route.VOICE) {
             SetupVoiceScreen(
-                onBack = navigation::popBackStack,
+                onBack = goBack,
                 onContinue = { scope.launch { store.setOnboarded() } },
             )
         }
         composable(Route.MAIN) { MainRoute(onSettings = { navigation.navigate(Route.SETTINGS) }) }
-        composable(Route.SETTINGS) { SettingsScreen(onBack = navigation::popBackStack) }
+        composable(Route.SETTINGS) { SettingsScreen(onBack = goBack) }
     }
 }

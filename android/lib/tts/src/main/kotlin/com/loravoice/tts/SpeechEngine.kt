@@ -83,8 +83,11 @@ public class SpeechEngine private constructor(
         /** Samples per second of generated audio. */
         public const val SAMPLE_RATE: Int = 44_100
 
-        /** Longer than a full text message takes to say, and a bound on how long a hostile one can talk. */
-        public const val MAX_SECONDS: Int = 60
+        /**
+         * The most the engine allows, and a bound on how long a hostile message can talk. 200 bytes of prose take about
+         * 15 seconds, but 200 digits that are read out one by one take more than a minute.
+         */
+        public const val MAX_SECONDS: Int = 120
 
         private const val RECORDING_SAMPLE_RATE = 16_000
 

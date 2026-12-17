@@ -78,6 +78,7 @@ class FakeRadio(val node: NodeId, private val mesh: FakeMesh) : MeshRadio {
 class FakeEar : Ear {
     private val speech = Channel<HeardSpeech>(Channel.UNLIMITED)
     var failures = 0
+    var isModelMissing = false
     var listeners = 0
 
     fun say(text: String) {
@@ -93,6 +94,7 @@ class FakeEar : Ear {
             failures--
             error("no microphone")
         }
+        if (isModelMissing) throw HearingModelMissingException()
         listeners++
         try {
             onStarted()
