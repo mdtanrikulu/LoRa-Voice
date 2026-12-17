@@ -88,7 +88,7 @@ for (const s of scenarios) {
 
 test("time on air agrees with the table in section 2.2 of the specification", () => {
   const table = {
-    "Long Slow": [3.6, 6.2, 13.8],
+    "Long Slow": [3.5, 5.9, 13.8],
     "Long Fast": [0.6, 1.0, 2.1],
     "Medium Fast": [0.2, 0.3, 0.6],
     "Short Fast": [0.05, 0.09, 0.2],
@@ -96,8 +96,8 @@ test("time on air agrees with the table in section 2.2 of the specification", ()
   for (const [name, expected] of Object.entries(table)) {
     [12, 60, 208].forEach((bytes, i) => {
       // The table is rounded to one digit, or to two below 0.1 s.
-      const tolerance = expected[i] < 0.1 ? 0.005 : 0.06;
-      const actual = airtime(bytes, PRESETS[name]);
+      const tolerance = expected[i] < 0.1 ? 0.005 : 0.05;
+      const actual = airtime(bytes, PRESETS[name], { direct: true, control: bytes !== 60 });
       assert.ok(Math.abs(actual - expected[i]) <= tolerance, `${name}, ${bytes} bytes: ${actual}`);
     });
   }

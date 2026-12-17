@@ -9,6 +9,8 @@ import { byteLength, parsePacket, ProfileSession, splitText, UNCHANGED, ZONOS3_M
 
 /** How long a receiver holds back a first message while it waits for the voice: section 4.4. */
 export const HOLD = 10;
+/** Firmware refuses a text that comes sooner after the last one: section 2.1. */
+const TEXT_INTERVAL = 2.5;
 const NODES = { a: 0x0a1b2c3d, b: 0x4e5f6071 };
 export const other = (side) => (side === "a" ? "b" : "a");
 
@@ -16,6 +18,8 @@ export class Mesh {
   now = 0;
   preset = "Long Fast";
   loseNextVoice = false;
+  /** Who has been heard before, by side. */
+  heard = new Set();
 
   /** `people` maps "a" and "b" to { packet, sharing }, with sharing true or false. */
   constructor(people, random = Math.random) {
@@ -46,7 +50,7 @@ export class Mesh {
     const listener = this.sessions[to];
     const beats = [];
     const put = (what, sender, bytes, extra = {}) => {
-      const seconds = airtime(bytes, PRESETS[this.preset]);
+      const seconds = airtime(bytes, PRESETS[this.preset], { control: what !== "text" });
       beats.push({ kind: "air", what, from: sender, to: other(sender), bytes, seconds, at: this.now, ...extra });
       this.now += seconds;
     };
@@ -55,9 +59,14 @@ export class Mesh {
     if (messages.length === 0) return beats;
     beats.push({ kind: "recognise", from, text: messages.join(" "), packets: messages.length });
 
+    const isFirst = !this.heard.has(from);
+    this.heard.add(from);
     let request = null;
     let deadline = null;
+    let nextText = this.now;
     messages.forEach((message, index) => {
+      this.now = Math.max(this.now, nextText);
+      nextText = this.now + TEXT_INTERVAL;
       put("text", from, byteLength(message), { text: message, part: index + 1, parts: messages.length });
       const [low, high] = [0.5, 3];
       const { sends } = listener.onText(NODES[from], this.now, low + this.random() * (high - low));
@@ -76,7 +85,7 @@ export class Mesh {
       return beats;
     }
 
-    const holds = listener.isFirstRequestPending(NODES[from], this.now);
+    const holds = isFirst && listener.isFirstRequestPending(NODES[from], this.now);
     let spoken = false;
     if (!holds) {
       speak(this.knowsVoice(to) ? "known" : "retry");
@@ -85,13 +94,13 @@ export class Mesh {
 
     this.now = Math.max(this.now, request.at);
     const refresh = parsePacket(request.payload).knownProfileId !== 0;
-    put("request", to, request.payload.length, { payload: request.payload, refresh });
+    put("request", to, request.payload.length, { payload: request.payload, refresh, waits: !spoken });
     const [reply] = this.sessions[from].onPacket(NODES[to], NODES[from], request.payload, this.now).sends;
     if (reply) {
       const parsed = parsePacket(reply.payload);
       const what = parsed.type === "profile" ? "voice" : parsed.status === UNCHANGED ? "unchanged" : "unavailable";
       const lost = what === "voice" && this.loseNextVoice;
-      const arrives = this.now + airtime(reply.payload.length, PRESETS[this.preset]);
+      const arrives = this.now + airtime(reply.payload.length, PRESETS[this.preset], { control: true });
       if (!spoken && !lost && arrives > deadline) {
         speak("slow");
         spoken = true;

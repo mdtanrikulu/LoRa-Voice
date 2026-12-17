@@ -2,6 +2,9 @@
 
 export class Stopped extends Error {}
 
+/** Seconds to wait for a clip before going on without sound. */
+const MAX_LOADING = 5;
+
 /** Resolves after `seconds` and calls `tick` with the share that has passed. */
 export function sleep(seconds, signal, tick = () => {}) {
   return new Promise((resolve, reject) => {
@@ -23,18 +26,31 @@ export function sleep(seconds, signal, tick = () => {}) {
   });
 }
 
+/**
+ * Whether the audio plays. A download that has stalled would keep play() waiting for ever, and
+ * every button of the page with it.
+ */
+async function startPlaying(audio, signal) {
+  let state = "waiting";
+  audio.play().then(
+    () => (state = "playing"),
+    () => (state = "refused"),
+  );
+  try {
+    for (let waited = 0; state === "waiting" && waited < MAX_LOADING; waited += 0.05) await sleep(0.05, signal);
+    return state === "playing";
+  } finally {
+    if (state !== "playing") audio.pause();
+  }
+}
+
 /** Plays a clip to its end. Without sound, or if the browser refuses, it only takes the time. */
 export async function playClip(clip, { isMuted, signal, tick }) {
   if (signal.aborted) throw new Stopped();
   const silently = () => sleep(Math.min(clip.seconds, 3), signal, tick);
   if (isMuted()) return silently();
   const audio = new Audio(clip.file);
-  try {
-    await audio.play();
-  } catch {
-    if (signal.aborted) throw new Stopped();
-    return silently();
-  }
+  if (!(await startPlaying(audio, signal))) return silently();
   return new Promise((resolve, reject) => {
     const finish = (done, value) => {
       clearInterval(timer);

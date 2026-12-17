@@ -67,7 +67,7 @@ function showAirtime() {
   const count = Number($("air-count").value);
   $("air-bytes").textContent = `${size} ${size === 1 ? "byte" : "bytes"}`;
   $("air-hops").textContent = count;
-  const times = Object.entries(PRESETS).map(([name, preset]) => [name, count * airtime(size, preset)]);
+  const times = Object.entries(PRESETS).map(([name, preset]) => [name, count * airtime(size, preset, { direct: true })]);
   const longest = Math.max(...times.map(([, time]) => time));
   $("air-bars").replaceChildren(
     ...times.map(([name, time]) => {

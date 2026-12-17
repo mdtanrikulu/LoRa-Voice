@@ -78,8 +78,8 @@ node --test
 ```
 
 This runs all of `core/test-vectors.json` and `core/session-scenarios.json` against
-`js/protocol.js`, and checks the simulated exchange and that the specification page has the
-current text.
+`js/protocol.js`, and checks the simulated exchange, the playback of clips, and that the
+specification page has the current text.
 
 ## Change the voices or sentences
 

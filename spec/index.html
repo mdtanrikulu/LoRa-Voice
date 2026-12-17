@@ -125,27 +125,30 @@
 <p>Delivery, retransmission and duplicate suppression are the mesh's job. This protocol adds no acknowledgements, sequence numbers or fragmentation of its own.</p>
 <p><code>PRIVATE_APP</code> is shared by unrelated applications. A receiver <b class="key">MUST</b> silently ignore any payload on that port that does not parse according to <a href="#section-3">section 3</a>.</p>
 <p>An implementation <b class="key">MUST</b> send and accept messages on one configured channel, and <b class="key">SHOULD</b> let the user choose it. Messages on other channels <b class="key">MUST</b> be ignored.</p>
-<p><strong>Direct messages.</strong> Firmware encrypts direct messages with the recipient's public key on its own, unless it has no keys (for example in licensed amateur mode). Three rules follow:</p>
+<p><strong>Direct messages.</strong> Firmware encrypts direct messages with the recipient's public key on its own, except in licensed amateur mode and on channels named <code>serial</code> or <code>gpio</code>. Three rules follow:</p>
 <ul>
 <li>Such messages are delivered marked as channel 0, which is also the number of the primary channel. They <b class="key">MUST</b> be recognised by the <code>pki_encrypted</code> field of the mesh packet, not by the channel number, and accepted whatever channel is configured.</li>
 <li>The radio refuses a direct message when it does not know the recipient's key. A refused request counts as sent and unanswered, and a refused reply counts as sent.</li>
 <li>When the radio knows the public key of a control packet's sender, the packet <b class="key">MUST</b> be ignored unless it was encrypted with public keys. Otherwise anybody on the channel could answer in the name of that node.</li>
 </ul>
+<p>The last rule has a price. Where firmware does not encrypt although the keys are known, as on the two channels above and between licensed nodes with firmware 2.8, no voices are exchanged and messages are spoken with the neutral voice.</p>
 <p>Control packets that are not addressed to the local node, and any message whose sender number is 0 or 0xFFFFFFFF, <b class="key">MUST</b> be ignored.</p>
 <h3 id="section-2-1"><a href="#section-2-1"><span>2.1</span> Text messages</a></h3>
 <p>A text message carries one or more spoken sentences. Its payload <b class="key">MUST</b> be valid, non-empty UTF-8 of at most 200 bytes, without any LoRa-Voice header. A receiver <b class="key">MUST</b> ignore text that is empty or not valid UTF-8. It <b class="key">SHOULD</b> also ignore reactions: messages whose <code>emoji</code> field is not 0, which Meshtastic apps attach to earlier ones.</p>
 <p>Text longer than 200 bytes <b class="key">MUST</b> be sent as several messages, each valid on its own. Implementations <b class="key">MUST</b> split it with the algorithm in <a href="#section-6">section 6</a>, so that the same speech yields the same messages everywhere. Messages <b class="key">MUST</b> be sent in order.</p>
+<p>Since version 2.7, firmware refuses a text message that its computer or phone hands over less than 2 s after the last one, and the refused message is lost. Senders <b class="key">MUST</b> therefore leave at least 2 s between two text messages; 2.5 s is <b class="key">RECOMMENDED</b>. Control packets are not limited in this way and need not wait.</p>
+<p>Firmware 2.8 can sign broadcasts, which takes 66 bytes. It sends texts of more than 166 bytes without a signature, and nodes that are set to accept only authentic packets drop these. By default nothing is signed and nothing is dropped.</p>
 <h3 id="section-2-2"><a href="#section-2-2"><span>2.2</span> Airtime</a></h3>
 <p>Approximate time on air per hop, for a direct message including Meshtastic's header, protobuf and encryption overhead:</p>
 <div class="scroll" tabindex="0" role="group" aria-label="Table"><table>
 <thead><tr><th>Preset</th><th>12-byte request</th><th>60-byte text</th><th>208-byte profile</th></tr></thead>
 <tbody>
-<tr><td>Long Slow (SF12, 125 kHz, 4/8)</td><td>3.6 s</td><td>6.2 s</td><td>13.8 s</td></tr>
+<tr><td>Long Slow (SF12, 125 kHz, 4/8)</td><td>3.5 s</td><td>5.9 s</td><td>13.8 s</td></tr>
 <tr><td>Long Fast (SF11, 250 kHz, 4/5)</td><td>0.6 s</td><td>1.0 s</td><td>2.1 s</td></tr>
 <tr><td>Medium Fast (SF9, 250 kHz, 4/5)</td><td>0.2 s</td><td>0.3 s</td><td>0.6 s</td></tr>
 <tr><td>Short Fast (SF7, 250 kHz, 4/5)</td><td>0.05 s</td><td>0.09 s</td><td>0.2 s</td></tr>
 </tbody></table></div>
-<p>Each relay repeats the packet, so multiply by the number of transmissions.</p>
+<p>Text sent to everyone takes a little less, since it is not encrypted with public keys. Each relay repeats the packet, so multiply by the number of transmissions.</p>
 <figure class="panel" id="airtime">
   <h4>Work out the time on air</h4>
   <div class="controls">
