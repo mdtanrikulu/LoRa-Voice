@@ -17,8 +17,9 @@ const BUDGET = 60;
 const BUDGET_PERIOD = 3600;
 
 const BROADCAST = 0xffffffff;
-const MAX_PEAK = 1000;
-const MAX_DIMENSION = 203;
+const MAX_SCALE = 100;
+const STEPS_TO_PEAK = 8.75;
+const FOUR_BIT_LINEAR = 2;
 const DIMENSIONS = { [ZONOS3_MINI]: 192 };
 const VOICE_PROFILE = 1;
 const PROFILE_REQUEST = 2;
@@ -49,36 +50,33 @@ function packet(type, length) {
 }
 
 const isValidDimension = (modelId, count) =>
-  modelId !== 0 && count >= 1 && count <= MAX_DIMENSION && (DIMENSIONS[modelId] ?? count) === count;
+  modelId !== 0 && count >= 1 && count <= 255 && (DIMENSIONS[modelId] ?? count) === count;
 
 // Written so that NaN fails too.
-const isValidScale = (scale) => scale > 0 && Math.fround(scale * 127) <= MAX_PEAK;
-
-function roundHalfEven(value) {
-  const floor = Math.floor(value);
-  const rest = value - floor;
-  if (rest !== 0.5) return Math.round(value);
-  return floor % 2 === 0 ? floor : floor + 1;
-}
+const isValidScale = (scale) => scale > 0 && scale <= MAX_SCALE;
 
 /** Returns the VOICE_PROFILE packet for an embedding, or throws a RangeError. */
 export function encodeProfile(embedding, modelId = ZONOS3_MINI) {
   const vector = Float32Array.from(embedding);
   if (!isValidDimension(modelId, vector.length)) throw new RangeError("wrong number of values");
   if (!vector.every(Number.isFinite)) throw new RangeError("a value is not finite");
-  const scale = Math.fround(vector.reduce((peak, v) => Math.max(peak, Math.abs(v)), 0) / 127);
+  const scale = Math.fround(vector.reduce((peak, v) => Math.max(peak, Math.abs(v)), 0) / STEPS_TO_PEAK);
   if (!isValidScale(scale)) throw new RangeError("the values are zero, too small or too large");
 
-  const bytes = packet(VOICE_PROFILE, 16 + vector.length);
+  const end = 12 + Math.ceil(vector.length / 2);
+  const bytes = packet(VOICE_PROFILE, end + 4);
   const data = view(bytes);
   data.setUint16(4, modelId, true);
-  bytes[6] = 1;
+  bytes[6] = FOUR_BIT_LINEAR;
   bytes[7] = vector.length;
   data.setFloat32(8, scale, true);
-  vector.forEach((v, i) => data.setInt8(12 + i, Math.max(-127, Math.min(127, roundHalfEven(v / scale)))));
-  const id = crc32(bytes.subarray(0, 12 + vector.length));
+  vector.forEach((v, i) => {
+    const value = Math.max(0, Math.min(15, Math.floor(v / scale) + 8));
+    bytes[12 + (i >> 1)] |= i % 2 ? value : value << 4;
+  });
+  const id = crc32(bytes.subarray(0, end));
   if (id === 0) throw new RangeError("the profile id is 0, which is reserved");
-  data.setUint32(12 + vector.length, id, true);
+  data.setUint32(end, id, true);
   return bytes;
 }
 
@@ -118,19 +116,21 @@ function parseProfile(bytes, data) {
   const modelId = data.getUint16(4, true);
   const count = bytes[7];
   const scale = data.getFloat32(8, true);
-  if (bytes[6] !== 1 || bytes.length !== 16 + count) return null;
+  const end = 12 + Math.ceil(count / 2);
+  if (bytes[6] !== FOUR_BIT_LINEAR || bytes.length !== end + 4) return null;
   if (!isValidDimension(modelId, count) || !isValidScale(scale)) return null;
-  const values = new Int8Array(bytes.slice(12, 12 + count).buffer);
-  if (values.includes(-128)) return null;
-  const profileId = data.getUint32(12 + count, true);
-  if (profileId === 0 || profileId !== crc32(bytes.subarray(0, 12 + count))) return null;
+  const halves = Array.from(bytes.subarray(12, end), (byte) => [byte >> 4, byte & 15]).flat();
+  if (halves.length > count && halves[count] !== 0) return null;
+  const values = halves.slice(0, count);
+  const profileId = data.getUint32(end, true);
+  if (profileId === 0 || profileId !== crc32(bytes.subarray(0, end))) return null;
   return {
     type: "profile",
     modelId,
     scale,
     values,
     profileId,
-    embedding: Float32Array.from(values, (q) => q * scale),
+    embedding: Float32Array.from(values, (q) => (q - 7.5) * scale),
   };
 }
 

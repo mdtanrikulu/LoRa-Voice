@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Create the audio and the voice packets of the demo with the real speech engine.
 
-Every voice takes the same path as on a radio: recording, speaker encoder, 208-byte
+Every voice takes the same path as on a radio: recording, speaker encoder, 112-byte
 packet, and then speech from nothing but the text and that packet.
 
     pip install ./python

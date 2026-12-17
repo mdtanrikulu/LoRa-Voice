@@ -1,7 +1,7 @@
 // The figures of the specification. The text itself works without this script.
 
 import { airtime, PRESETS } from "../js/airtime.js";
-import { h } from "../js/draw.js";
+import { h, strength } from "../js/draw.js";
 import { inspect } from "../js/inspect.js";
 import { byteLength, encodeRequest, encodeStatus, fromHex, splitText, toHex, UNCHANGED, ZONOS3_MINI } from "../js/protocol.js";
 import { timeline } from "../js/timeline.js";
@@ -19,8 +19,7 @@ function cells(bytes, fields, create) {
     Array.from(bytes.subarray(field.offset, field.offset + field.size), (byte, i) => {
       const cell = create(byte, field.offset + i, index);
       cell.classList.add(`f-${field.kind}`);
-      const strength = Math.abs(byte > 127 ? byte - 256 : byte) / 127;
-      cell.style.setProperty("--s", `${Math.round(25 + 75 * Math.min(1, strength * 1.6))}%`);
+      cell.style.setProperty("--s", `${Math.round(25 + 75 * Math.min(1, strength(byte) * 1.6))}%`);
       return cell;
     }),
   );
@@ -87,8 +86,8 @@ const SAMPLES = [
   ["Voice profile", packets.profile],
   ["Request", packets.request],
   ["Status", packets.status],
-  ["Damaged in transit", changed(profile, 100, profile[100] ^ 0x10)],
-  ["Cut short", profile.slice(0, 150)],
+  ["Damaged in transit", changed(profile, 100, profile[60] ^ 0x10)],
+  ["Cut short", profile.slice(0, 80)],
   ["Future version", changed(packets.request, 2, 3)],
 ];
 let picked = 0;
@@ -108,7 +107,7 @@ function showPacket(bytes, sample = null) {
   $("bytes").replaceChildren(
     ...cells(bytes, fields, (byte, at, index) => {
       const text = byte.toString(16).padStart(2, "0");
-      // The rows below do the same for the keyboard, without 208 stops.
+      // The rows below do the same for the keyboard, without 112 stops.
       const cell = h("button", { type: "button", tabIndex: -1, title: `Byte ${at}: ${fields[index].name}`, onclick: () => pick(index) }, text);
       cell.dataset.field = index;
       return cell;

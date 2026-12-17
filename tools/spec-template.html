@@ -34,7 +34,7 @@
   <div class="family" id="family">
     <a class="radio" href="#section-3-2"><b>Request</b><span>“Whose voice is this?”</span><div class="cells" data-packet="request"></div><small>12 bytes</small></a>
     <a class="radio" href="#section-3-3"><b>Status</b><span>“No change” or “not shared”</span><div class="cells" data-packet="status"></div><small>8 bytes</small></a>
-    <a class="radio" href="#section-3-1"><b>Voice profile</b><span>How someone sounds, sent once</span><div class="cells" data-packet="profile"></div><small>208 bytes</small></a>
+    <a class="radio" href="#section-3-1"><b>Voice profile</b><span>How someone sounds, sent once</span><div class="cells" data-packet="profile"></div><small>112 bytes</small></a>
   </div>
 </header>
 
@@ -69,7 +69,7 @@
   <ol>
     <li><p>Speaks. The device turns it into text</p><div class="arrow right"><b>Text message</b><small>to everyone</small></div><p>Has no voice for Alice yet</p></li>
     <li><p></p><div class="arrow left"><b>Request</b><small>12 bytes, to Alice only</small></div><p>Asks for it</p></li>
-    <li><p>Is sharing a voice</p><div class="arrow right thick"><b>Voice profile</b><small>208 bytes, to Bob only</small></div><p>Keeps it, and speaks the text in Alice's voice</p></li>
+    <li><p>Is sharing a voice</p><div class="arrow right thick"><b>Voice profile</b><small>112 bytes, to Bob only</small></div><p>Keeps it, and speaks the text in Alice's voice</p></li>
     <li><p>Speaks again</p><div class="arrow right"><b>Text message</b><small>to everyone</small></div><p>Speaks at once. Nothing to ask for</p></li>
   </ol>
   <figcaption><a href="../">Watch and hear it in the demo</a></figcaption>
@@ -80,7 +80,7 @@
 <figure class="panel" id="airtime">
   <h4>Work out the time on air</h4>
   <div class="controls">
-    <label class="field"><span class="label">Payload: <output id="air-bytes"></output></span><input type="range" id="air-size" min="1" max="219" value="208"></label>
+    <label class="field"><span class="label">Payload: <output id="air-bytes"></output></span><input type="range" id="air-size" min="1" max="219" value="112"></label>
     <label class="field"><span class="label">Transmissions: <output id="air-hops"></output></span><input type="range" id="air-count" min="1" max="8" value="1"></label>
   </div>
   <div id="air-bars"></div>

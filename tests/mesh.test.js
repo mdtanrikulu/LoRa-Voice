@@ -15,7 +15,7 @@ test("a first message fetches the voice, later ones are text only", () => {
   const m = mesh();
   const beats = m.send("a", "Hello.");
   assert.deepEqual(story(beats), ["recognise", "text", "request", "voice", "speak own"]);
-  assert.deepEqual(beats.filter((b) => b.kind === "air").map((b) => b.bytes), [6, 12, 208]);
+  assert.deepEqual(beats.filter((b) => b.kind === "air").map((b) => b.bytes), [6, 12, 112]);
   assert.deepEqual(story(m.send("a", "Again.")), ["recognise", "text", "speak own"]);
   assert.ok(m.knowsVoice("b") && !m.knowsVoice("a"));
 });

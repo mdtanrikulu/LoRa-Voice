@@ -34,7 +34,7 @@
   <div class="family" id="family">
     <a class="radio" href="#section-3-2"><b>Request</b><span>“Whose voice is this?”</span><div class="cells" data-packet="request"></div><small>12 bytes</small></a>
     <a class="radio" href="#section-3-3"><b>Status</b><span>“No change” or “not shared”</span><div class="cells" data-packet="status"></div><small>8 bytes</small></a>
-    <a class="radio" href="#section-3-1"><b>Voice profile</b><span>How someone sounds, sent once</span><div class="cells" data-packet="profile"></div><small>208 bytes</small></a>
+    <a class="radio" href="#section-3-1"><b>Voice profile</b><span>How someone sounds, sent once</span><div class="cells" data-packet="profile"></div><small>112 bytes</small></a>
   </div>
 </header>
 
@@ -90,13 +90,13 @@
 <p>The key words <b class="key">MUST</b>, <b class="key">MUST NOT</b>, <b class="key">SHOULD</b>, <b class="key">SHOULD NOT</b> and <b class="key">MAY</b> are to be interpreted as described in RFC 2119 and RFC 8174 when they appear in capitals.</p>
 <section>
 <h2 id="section-1"><a href="#section-1"><span>1</span> Overview</a></h2>
-<p>LoRa-Voice carries speech over a <a href="https://meshtastic.org">Meshtastic</a> mesh without sending audio. The sender transcribes speech and sends the text. The receiver speaks that text in the sender's voice, using a <strong>voice profile</strong>: a 208-byte packet describing how the sender sounds, transferred once.</p>
+<p>LoRa-Voice carries speech over a <a href="https://meshtastic.org">Meshtastic</a> mesh without sending audio. The sender transcribes speech and sends the text. The receiver speaks that text in the sender's voice, using a <strong>voice profile</strong>: a 112-byte packet describing how the sender sounds, transferred once.</p>
 <figure class="panel sequence" aria-label="How Bob gets Alice's voice">
   <div class="ends"><b>Alice</b><b>Bob</b></div>
   <ol>
     <li><p>Speaks. The device turns it into text</p><div class="arrow right"><b>Text message</b><small>to everyone</small></div><p>Has no voice for Alice yet</p></li>
     <li><p></p><div class="arrow left"><b>Request</b><small>12 bytes, to Alice only</small></div><p>Asks for it</p></li>
-    <li><p>Is sharing a voice</p><div class="arrow right thick"><b>Voice profile</b><small>208 bytes, to Bob only</small></div><p>Keeps it, and speaks the text in Alice's voice</p></li>
+    <li><p>Is sharing a voice</p><div class="arrow right thick"><b>Voice profile</b><small>112 bytes, to Bob only</small></div><p>Keeps it, and speaks the text in Alice's voice</p></li>
     <li><p>Speaks again</p><div class="arrow right"><b>Text message</b><small>to everyone</small></div><p>Speaks at once. Nothing to ask for</p></li>
   </ol>
   <figcaption><a href="../">Watch and hear it in the demo</a></figcaption>
@@ -141,18 +141,18 @@
 <h3 id="section-2-2"><a href="#section-2-2"><span>2.2</span> Airtime</a></h3>
 <p>Approximate time on air per hop, for a direct message including Meshtastic's header, protobuf and encryption overhead:</p>
 <div class="scroll" tabindex="0" role="group" aria-label="Table"><table>
-<thead><tr><th>Preset</th><th>12-byte request</th><th>60-byte text</th><th>208-byte profile</th></tr></thead>
+<thead><tr><th>Preset</th><th>12-byte request</th><th>60-byte text</th><th>112-byte profile</th></tr></thead>
 <tbody>
-<tr><td>Long Slow (SF12, 125 kHz, 4/8)</td><td>3.5 s</td><td>5.9 s</td><td>13.8 s</td></tr>
-<tr><td>Long Fast (SF11, 250 kHz, 4/5)</td><td>0.6 s</td><td>1.0 s</td><td>2.1 s</td></tr>
-<tr><td>Medium Fast (SF9, 250 kHz, 4/5)</td><td>0.2 s</td><td>0.3 s</td><td>0.6 s</td></tr>
-<tr><td>Short Fast (SF7, 250 kHz, 4/5)</td><td>0.05 s</td><td>0.09 s</td><td>0.2 s</td></tr>
+<tr><td>Long Slow (SF12, 125 kHz, 4/8)</td><td>3.5 s</td><td>5.9 s</td><td>8.8 s</td></tr>
+<tr><td>Long Fast (SF11, 250 kHz, 4/5)</td><td>0.6 s</td><td>1.0 s</td><td>1.3 s</td></tr>
+<tr><td>Medium Fast (SF9, 250 kHz, 4/5)</td><td>0.2 s</td><td>0.3 s</td><td>0.4 s</td></tr>
+<tr><td>Short Fast (SF7, 250 kHz, 4/5)</td><td>0.05 s</td><td>0.09 s</td><td>0.1 s</td></tr>
 </tbody></table></div>
 <p>Text sent to everyone takes a little less, since it is not encrypted with public keys. Each relay repeats the packet, so multiply by the number of transmissions.</p>
 <figure class="panel" id="airtime">
   <h4>Work out the time on air</h4>
   <div class="controls">
-    <label class="field"><span class="label">Payload: <output id="air-bytes"></output></span><input type="range" id="air-size" min="1" max="219" value="208"></label>
+    <label class="field"><span class="label">Payload: <output id="air-bytes"></output></span><input type="range" id="air-size" min="1" max="219" value="112"></label>
     <label class="field"><span class="label">Transmissions: <output id="air-hops"></output></span><input type="range" id="air-count" min="1" max="8" value="1"></label>
   </div>
   <div id="air-bars"></div>
@@ -172,7 +172,7 @@
 <div class="scroll" tabindex="0" role="group" aria-label="Table"><table>
 <thead><tr><th>Type</th><th>Name</th><th>Length</th></tr></thead>
 <tbody>
-<tr><td><code>0x01</code></td><td><code>VOICE_PROFILE</code></td><td>16 + N (208 for voice model <code>0x0001</code>)</td></tr>
+<tr><td><code>0x01</code></td><td><code>VOICE_PROFILE</code></td><td>16 + ⌈N/2⌉ (112 for voice model <code>0x0001</code>)</td></tr>
 <tr><td><code>0x02</code></td><td><code>PROFILE_REQUEST</code></td><td>12</td></tr>
 <tr><td><code>0x03</code></td><td><code>PROFILE_STATUS</code></td><td>8</td></tr>
 </tbody></table></div>
@@ -195,31 +195,34 @@
 <tbody>
 <tr><td>0</td><td>4</td><td></td><td>common header, type 0x01</td></tr>
 <tr><td>4</td><td>2</td><td>u16</td><td>model id (<a href="#section-5">section 5</a>)</td></tr>
-<tr><td>6</td><td>1</td><td>u8</td><td>encoding, 0x01 = int8 linear</td></tr>
+<tr><td>6</td><td>1</td><td>u8</td><td>encoding, 0x02 = 4-bit linear</td></tr>
 <tr><td>7</td><td>1</td><td>u8</td><td>dimension N, the number of values</td></tr>
 <tr><td>8</td><td>4</td><td>f32</td><td>scale</td></tr>
-<tr><td>12</td><td>N</td><td>i8[N]</td><td>quantised values</td></tr>
-<tr><td>12+N</td><td>4</td><td>u32</td><td>profile id</td></tr>
+<tr><td>12</td><td>M</td><td>u4[N]</td><td>quantised values, two in each byte</td></tr>
+<tr><td>12+M</td><td>4</td><td>u32</td><td>profile id</td></tr>
 </tbody></table></div>
-<p>The <strong>profile id</strong> is the CRC-32 of all preceding bytes of the packet (offsets 0 to 11+N): polynomial 0x04C11DB7 reflected, initial value and final XOR 0xFFFFFFFF, as in zlib, gzip and Ethernet. It both detects corruption and names the profile. The value 0 means &quot;no profile&quot; in requests; an encoder whose CRC comes out as 0 <b class="key">MUST NOT</b> send that profile and <b class="key">SHOULD</b> re-record.</p>
+<p>M is ⌈N/2⌉. The first value is in the upper four bits of the first byte, the second in its lower four bits, and so on: in a hexadecimal dump each digit is one value, in order. If N is odd, the lower four bits of the last byte <b class="key">MUST</b> be zero.</p>
+<p>The <strong>profile id</strong> is the CRC-32 of all preceding bytes of the packet (offsets 0 to 11+M): polynomial 0x04C11DB7 reflected, initial value and final XOR 0xFFFFFFFF, as in zlib, gzip and Ethernet. It both detects corruption and names the profile. The value 0 means &quot;no profile&quot; in requests; an encoder whose CRC comes out as 0 <b class="key">MUST NOT</b> send that profile and <b class="key">SHOULD</b> re-record.</p>
 <p>A receiver <b class="key">MUST</b> reject the packet if:</p>
 <ul>
-<li>the encoding is not <code>0x01</code>;</li>
+<li>the encoding is not <code>0x02</code>;</li>
 <li>the model id is 0;</li>
-<li>N is not between 1 and 203;</li>
+<li>N is 0;</li>
 <li>N does not equal the dimension registered for the model id, when the receiver knows that model;</li>
-<li>the length is not 16 + N;</li>
-<li>the scale is not greater than zero, or binary32(scale × 127) is not at most 1000;</li>
-<li>any quantised value is −128;</li>
+<li>the length is not 16 + ⌈N/2⌉;</li>
+<li>the scale is not greater than 0, or is greater than 100;</li>
+<li>N is odd and the lower four bits of the last value byte are not zero;</li>
 <li>the profile id is 0 or does not match.</li>
 </ul>
+<p>Encoding <code>0x01</code>, with one byte per value, was used by drafts of this version and is no longer valid.</p>
 <p>A receiver that does not support the model id <b class="key">MUST NOT</b> use the profile.</p>
 <p><strong>Quantising.</strong> Given a finite, non-zero embedding <code>v</code> of N binary32 values:</p>
 <pre tabindex="0">peak  = max(|v[i]|)
-scale = binary32(peak / 127)             the division is done in binary64
-q[i]  = clamp(rint(v[i] / scale), −127, 127)</pre>
-<p>The division <code>v[i] / scale</code> is done in binary64 and <code>rint</code> rounds halves to even. Encoders <b class="key">MUST</b> follow this exactly: the same embedding has to produce the same profile id on every platform. An embedding cannot be encoded if it is all zero, contains a non-finite value, does not have the dimension of its model, or yields a scale that a receiver would reject. Real embeddings of model <code>0x0001</code> peak near 1. The limit of 1000 keeps forged ones from overflowing a synthesiser.</p>
-<p><strong>Dequantising.</strong> <code>v[i] = binary32(q[i] × scale)</code>. The result <b class="key">MUST</b> be given to the synthesiser as is. In particular it <b class="key">MUST NOT</b> be normalised unless the voice model's registry entry says so, because its length carries information.</p>
+scale = binary32(peak / 8.75)
+q[i]  = clamp(floor(v[i] / scale) + 8, 0, 15)</pre>
+<p>Both divisions are done in binary64. Encoders <b class="key">MUST</b> follow this exactly: the same embedding has to produce the same profile id on every platform. An embedding cannot be encoded if it is all zero, contains a non-finite value, does not have the dimension of its model, or yields a scale that a receiver would reject. Real embeddings of model <code>0x0001</code> have a scale near 0.1. The limit of 100 keeps forged ones from overflowing a synthesiser.</p>
+<p>The sixteen steps reach 8 steps to either side of zero, and the peak lies at 8.75. The few values beyond the last step are clipped, which costs less than making every step wider.</p>
+<p><strong>Dequantising.</strong> <code>v[i] = binary32((q[i] − 7.5) × scale)</code>, the middle of the step. The result <b class="key">MUST</b> be given to the synthesiser as is. In particular it <b class="key">MUST NOT</b> be normalised unless the voice model's registry entry says so, because its length carries information.</p>
 <h3 id="section-3-2"><a href="#section-3-2"><span>3.2</span> PROFILE_REQUEST</a></h3>
 <div class="scroll" tabindex="0" role="group" aria-label="Table"><table>
 <thead><tr><th>Offset</th><th>Size</th><th>Type</th><th>Field</th></tr></thead>
@@ -270,7 +273,7 @@ q[i]  = clamp(rint(v[i] / scale), −127, 127)</pre>
 <tr><td><code>REPLY_BUDGET</code></td><td>60 per 3 600 s</td><td>replies to all nodes together</td></tr>
 </tbody></table></div>
 <p><code>REPLY_BUDGET</code> means that a node can give its voice to at most 60 others in an hour.</p>
-<p>The delays are long because a profile takes up to 14 s on the slowest presets, and dozens of listeners may want it at the same time.</p>
+<p>The delays are long because a profile takes up to 9 s on the slowest presets, and dozens of listeners may want it at the same time.</p>
 <p>Time is measured on a monotonic clock that keeps running while the device sleeps. A period of length d that starts at time t has ended at time t + d exactly. The only exception is the reply window, which includes its last instant.</p>
 <h3 id="section-4-2"><a href="#section-4-2"><span>4.2</span> Requester</a></h3>
 <p>For each remote node a requester keeps: the cached profile and the time it was last confirmed, the number of unanswered requests, the time of the last request, the end of the reply window, and the end of an <code>UNAVAILABLE</code> hold.</p>
@@ -321,7 +324,7 @@ q[i]  = clamp(rint(v[i] / scale), −127, 127)</pre>
 <tr><td><code>0x8000</code>–<code>0xFFFF</code></td><td>private use and experiments</td><td></td><td></td></tr>
 </tbody></table></div>
 <p>An id names a <em>speaker encoder and the synthesiser trained with it</em>. A new synthesiser that accepts the same embeddings keeps the id; retraining the encoder requires a new one. <a href="https://github.com/mdtanrikulu/LoRa-Voice/blob/main/core/models.json"><code>models.json</code></a> pins the exact files of each model.</p>
-<p>To register a model, open a pull request that adds it to this table and to <a href="https://github.com/mdtanrikulu/LoRa-Voice/blob/main/core/models.json"><code>models.json</code></a>, with test vectors. N may be at most 203, the largest value that fits into an encrypted direct message.</p>
+<p>To register a model, open a pull request that adds it to this table and to <a href="https://github.com/mdtanrikulu/LoRa-Voice/blob/main/core/models.json"><code>models.json</code></a>, with test vectors. N may be at most 255, the largest value that its field can hold.</p>
 </section>
 <section>
 <h2 id="section-6"><a href="#section-6"><span>6</span> Splitting text</a></h2>

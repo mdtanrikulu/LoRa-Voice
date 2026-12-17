@@ -10,7 +10,7 @@ You can
 - play a short guided exchange between two people,
 - send prepared sentences or your own text in either direction,
 - turn voice sharing off, lose a packet, change the radio setting or let a day pass,
-- hear six voices as recorded and as spoken by the other radio, and take their 208-byte
+- hear six voices as recorded and as spoken by the other radio, and take their 112-byte
   packets apart.
 
 ## The specification

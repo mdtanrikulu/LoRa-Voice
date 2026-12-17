@@ -30,7 +30,7 @@
 
   <div class="title">
     <h1>A voice that fits in one radio packet</h1>
-    <p>Words travel as text. The voice follows once, in 208 bytes, and the other radio speaks with it.</p>
+    <p>Words travel as text. The voice follows once, in 112 bytes, and the other radio speaks with it.</p>
     <div class="row">
       <button class="main" id="play">Play the exchange</button>
       <button class="plain" id="sound"><span class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Sound is on</span></button>
@@ -120,7 +120,7 @@
   </section>
 
   <section class="band lab" id="lab" aria-labelledby="lab-title">
-    <h2 id="lab-title">What is in those 208 bytes?</h2>
+    <h2 id="lab-title">What is in those 112 bytes?</h2>
     <p class="lead">Not sound. A model listens to a short recording and describes the voice with 192 numbers. Choose someone and follow their voice through the radio.</p>
     <div class="voices" id="voices" role="radiogroup" aria-label="Voice"></div>
 
@@ -149,7 +149,7 @@
       </div>
       <div class="hex" id="hex" aria-hidden="true"></div>
       <ul class="legend">
-        <li class="f-head">Marker and type</li><li class="f-model">Voice model and size</li><li class="f-scale">Scale</li><li class="f-value">192 voice values</li><li class="f-sum">Checksum</li>
+        <li class="f-head">Marker and type</li><li class="f-model">Voice model and size</li><li class="f-scale">Scale</li><li class="f-value">192 voice values, one per digit</li><li class="f-sum">Checksum</li>
       </ul>
       <div class="row">
         <button class="plain" id="damage">Damage a random byte</button>
