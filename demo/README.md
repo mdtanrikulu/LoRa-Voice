@@ -100,6 +100,9 @@ git subtree push --prefix demo origin gh-pages
 The first time, choose the branch `gh-pages` and the folder `/` under *Settings → Pages*. The
 site does not follow the repository by itself: repeat the command to update it.
 
+The site's own domain is in the file `CNAME` here. Change it there and not in the settings
+of GitHub, which would write the file to `gh-pages` alone, so that the next push is rejected.
+
 ## Licence
 
 GPL-3.0-or-later, like the rest of the project. The text of the specification is under
