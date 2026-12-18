@@ -29,6 +29,10 @@ Version 2 is a new start and does not interoperate with earlier code.
 - `demo/spec/`: the specification as a web page, with a packet inspector, an airtime
   calculator, a timeline of requests and a text splitter.
 - Architecture notes, design decisions, an evaluation and a field test checklist.
+- `ios/core/`: the protocol in Swift, which passes the test files of the specification.
+  There is no iPhone app yet.
+- `ios/trial/`: a trial that checks whether the parts of an iPhone app can be built on
+  Linux. It has not been built for an iPhone yet.
 
 ### Changed
 
