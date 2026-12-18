@@ -39,7 +39,7 @@ class TestVectorsTest {
             assertEquals(vector.floats("scale_f32le_hex").single(), profile.scale, name)
             assertEquals(
                 vector.array("quantised").map { it.jsonPrimitive.int },
-                (0 until profile.dimension).map { profile.quantised(it) },
+                profile.levels().toList(),
                 name,
             )
             assertEquals(vector.long("profile_id").toInt(), profile.id, name)

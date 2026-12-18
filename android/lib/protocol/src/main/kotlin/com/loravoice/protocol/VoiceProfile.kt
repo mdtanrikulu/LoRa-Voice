@@ -26,6 +26,9 @@ public class VoiceProfile private constructor(private val packet: ByteArray) : C
         return (if (index % 2 == 0) pair shr 4 else pair) and 0xF
     }
 
+    /** The values as they are packed, each from 0 to 15: enough to draw the voice, and as personal as the profile. */
+    public fun levels(): IntArray = IntArray(dimension, ::quantised)
+
     /** The embedding to give to the synthesiser. Do not normalise it: its length carries information. */
     public fun embedding(): FloatArray {
         val scale = scale.toDouble()
