@@ -33,6 +33,7 @@ class PhoneEar(
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun listen(onStarted: () -> Unit): Flow<HeardSpeech> = model.flatMapLatest { model ->
         flow {
+            if (!models.isInstalled(model)) throw HearingModelMissingException()
             MoonshineRecognizer.load(models.directoryOf(model), model.sizeClass).use { recognizer ->
                 emitAll(Listener(microphone, recognizer, dispatcher, gate::isMicrophoneOpen).listen(onStarted))
             }

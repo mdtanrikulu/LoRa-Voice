@@ -48,6 +48,7 @@ class ModelStore(
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val freeSpace: (File) -> Long = File::getUsableSpace,
 ) {
+    private val importPart = root.resolve("import.part")
     private val mutex = Mutex()
     private val mutableRevision = MutableStateFlow(0)
 
@@ -67,6 +68,8 @@ class ModelStore(
      * @throws ModelInstallException if that does not work.
      */
     suspend fun download(model: Model, onProgress: (Long) -> Unit = {}): Unit = exclusively {
+        // Android may have ended the app during an import, which cannot be continued.
+        importPart.delete()
         val missing = model.files.filter { fileOf(model, it).length() != it.size }
         var present = model.size - missing.sumOf { it.size }
         onProgress(present)
@@ -96,7 +99,7 @@ class ModelStore(
      */
     suspend fun import(content: InputStream, models: List<Model>): Boolean = exclusively {
         root.mkdirs()
-        val part = root.resolve("import.part")
+        val part = importPart
         try {
             val longest = models.maxOf { model -> model.files.maxOf { it.size } }
             requireSpace(0)
@@ -119,6 +122,7 @@ class ModelStore(
     /** Deletes [model] and everything half downloaded of it. */
     suspend fun delete(model: Model): Unit = exclusively {
         directoryOf(model).deleteRecursively()
+        importPart.delete()
         mutableRevision.update { it + 1 }
     }
 

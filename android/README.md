@@ -19,8 +19,8 @@ To use it:
 - A 64-bit ARM processor. To speak messages, it also needs the dot product and
   half precision instructions (`asimddp`, `asimdhp` in `/proc/cpuinfo`), which came
   with ARMv8.2. Without them the app still sends and shows messages, but is silent.
-- About 1.3 GB of storage for the models. The voice model stays in memory while the
-  node runs, which takes more than 1 GB.
+- About 1 GB of storage for the models. The voice model stays in memory while the
+  node runs, which takes about 1 GB.
 - A radio with Meshtastic firmware that is paired with no other phone at the
   moment: a radio talks to one app at a time.
 
@@ -118,6 +118,9 @@ Decisions worth knowing:
 - **Short transcripts.** Moonshine goes through everything since the start of its
   stream on every update. `RenewingRecognizer` starts a new stream after about 50
   utterances, at a moment of silence.
+- **Pace.** `MeshtasticRadio` leaves 2.5 seconds between two texts, because firmware
+  since 2.7 drops a faster one. A long message therefore takes a while to leave. Control
+  packets do not wait.
 - **First message.** The first message of a node waits up to ten seconds for its
   voice, and is spoken in a neutral one if none arrives.
 
@@ -137,7 +140,7 @@ Decisions worth knowing:
 
 - Recordings are never written to storage. What you say exists as sound only until it
   is recognised, and your voice sample only until its profile is made.
-- Your voice profile, 208 bytes, is in the app's private storage and excluded from
+- Your voice profile, 112 bytes, is in the app's private storage and excluded from
   backups and transfers to a new phone. You can delete it at any time.
 - Nobody gets your profile by default. Even when shared, others can keep it after you
   withdraw it. See section 7 of the [protocol](../core/protocol.md).
@@ -174,6 +177,13 @@ and screens. They need a phone.
 **No radio is found.** Switch Bluetooth on, and disconnect the radio in the Meshtastic
 app: a radio talks to one phone at a time. On Android 11 and older, location has
 to be switched on too.
+
+**"Connecting to the radio" does not end.** The radio has not answered yet, and the app
+keeps trying. Check that it is on, near, and not connected to another phone.
+
+**"Not sent" and "Not confirmed".** *Not sent* means that the radio did not take the
+message, mostly because it is not connected. *Not confirmed* means that it was sent, but
+no other node reported hearing it.
 
 **The radio does not answer.** Pair it in the Android Bluetooth settings if it asks for
 a code, and check that its firmware is current.

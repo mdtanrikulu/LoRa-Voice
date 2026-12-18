@@ -124,11 +124,12 @@ def test_any_damaged_bit_is_noticed(data: st.DataObject) -> None:
 @given(st.lists(float32, min_size=192, max_size=192))
 def test_quantisation_error_is_at_most_half_a_step(embedding: list[float]) -> None:
     peak = max(map(abs, embedding))
-    if not 1e-30 < peak < 999:  # Below this binary32 is less precise, above it is not allowed.
+    if not 1e-30 < peak < 874:  # Below this binary32 is less precise, above it is not allowed.
         return
     profile = VoiceProfile.from_embedding(embedding)
     for original, decoded in zip(embedding, profile.embedding(), strict=True):
-        assert abs(original - decoded) <= profile.scale * 0.5001
+        nearest = max(-8 * profile.scale, min(8 * profile.scale, original))
+        assert abs(nearest - decoded) <= profile.scale * 0.5001
     again = parse_packet(profile.encode())
     assert again == profile
 
@@ -139,11 +140,12 @@ def test_models_have_registered_dimensions() -> None:
 
 
 def test_profiles_of_unknown_models_parse_with_any_dimension() -> None:
-    profile = VoiceProfile.from_embedding([1.0, -0.5], model_id=0x8000)
-    assert parse_packet(profile.encode()) == profile
+    for count in (1, 2, 3, 254, 255):
+        profile = VoiceProfile.from_embedding([1.0] * count, model_id=0x8000)
+        assert parse_packet(profile.encode()) == profile
 
 
-@pytest.mark.parametrize("count", [0, 204])
+@pytest.mark.parametrize("count", [0, 256])
 def test_dimensions_that_do_not_fit_are_rejected(count: int) -> None:
     with pytest.raises(UnencodableEmbeddingError):
         VoiceProfile.from_embedding([1.0] * count, model_id=0x8000)

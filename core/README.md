@@ -9,9 +9,12 @@ implement it, in open or closed source.
 | [`protocol.md`](protocol.md) | the normative specification |
 | [`test-vectors.json`](test-vectors.json) | packets and text splitting, byte for byte |
 | [`session-scenarios.json`](session-scenarios.json) | profile exchange, as event scripts |
-| [`models.json`](models.json) | voice model registry, pinned files, neutral voices |
+| [`models.json`](models.json) | voice model registry, pinned files and where they come from, neutral voices |
 | [`schema/`](schema) | JSON Schemas of the files above |
 | [`tools/generate.py`](tools/generate.py) | generates the two test files |
+
+The specification is also a [web page](https://mdtanrikulu.github.io/LoRa-Voice/spec/), with a packet inspector and other
+figures to try out. It is created from `protocol.md`, which remains the normative text.
 
 ## Writing an implementation
 
@@ -85,6 +88,7 @@ Change `protocol.md` first, then `tools/generate.py`, then run
 python3 core/tools/generate.py
 ```
 
-and update every implementation in the same pull request. CI fails if the
-generated files are stale or an implementation disagrees with them. Section 9 of
+and update every implementation in the same pull request. `generate.py --check`
+fails if the generated files are stale, and the tests of an implementation fail if it
+disagrees with them. Section 9 of
 the specification says which changes need a new version number.

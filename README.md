@@ -6,7 +6,7 @@ Talk over [Meshtastic](https://meshtastic.org) radios, without internet or serve
 
 Your speech is transcribed on your own device and sent as an ordinary text message.
 The receiver speaks it again, in your voice if you allow that. A voice fits into a
-single packet of 208 bytes, which is sent once and only to those who ask for it.
+single packet of 112 bytes, which is sent once and only to those who ask for it.
 
 ```
  "The bridge is open."                              "The bridge is open."
@@ -14,8 +14,12 @@ single packet of 208 bytes, which is sent once and only to those who ask for it.
    recognition            text, about 70 bytes          synthesis
     on device   ───────────────── LoRa ───────────────▶  on device
                                                              ▲
-                  voice profile, 208 bytes, once ────────────┘
+                  voice profile, 112 bytes, once ────────────┘
 ```
+
+**[Try the demo](https://mdtanrikulu.github.io/LoRa-Voice/)**: two simulated radios in your browser exchange text and voices, and
+you hear the result. **[Read the specification](https://mdtanrikulu.github.io/LoRa-Voice/spec/)** with figures to try out, if you want
+to build your own.
 
 People without LoRa-Voice can take part: they read and write normal Meshtastic
 messages.
@@ -34,7 +38,7 @@ messages.
 | An Android phone | [android/README.md](android/README.md) |
 | Another platform, and want to implement the protocol | [core/README.md](core/README.md) |
 
-Both programs need a Meshtastic radio that is already set up, and about 1.5 GB for
+Both programs need a Meshtastic radio that is already set up, and about 1 GB for
 the models, which are downloaded once.
 
 ## What it does
@@ -58,7 +62,7 @@ the models, which are downloaded once.
 - Tone, laughter and urgency are lost, because only text is sent.
 - A familiar voice is not proof of who is speaking. Read
   [security and privacy](SECURITY.md) before you share yours.
-- Synthesis needs a recent processor and more than 1 GB of free memory. Weaker
+- Synthesis needs a recent processor and about 1 GB of free memory. Weaker
   devices can still send, and show messages as text.
 
 ## Repository
@@ -69,6 +73,7 @@ the models, which are downloaded once.
 | [`native/`](native/README.md) | C library for speech synthesis and voice profiles, used by both platforms |
 | [`python/`](python/README.md) | command-line program and library, the reference implementation |
 | [`android/`](android/README.md) | Android app |
+| [`demo/`](demo/README.md) | web pages: a demo with simulated radios, and the specification with interactive figures |
 | [`docs/`](docs/architecture.md) | [architecture](docs/architecture.md), [decisions](docs/decisions/README.md), [voice evaluation](docs/evaluation.md), [field test](docs/field-test.md) |
 
 ## Contributing

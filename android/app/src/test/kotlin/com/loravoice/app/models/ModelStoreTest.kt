@@ -172,6 +172,14 @@ class ModelStoreTest {
     }
 
     @Test
+    fun `what an interrupted import left behind is deleted`() = runBlocking {
+        val left = folder.root.resolve("models").apply { mkdirs() }.resolve("import.part")
+        left.writeBytes(ByteArray(10))
+        store.download(model)
+        assertFalse(left.exists())
+    }
+
+    @Test
     fun `an unreadable import is a storage problem`() = runBlocking {
         val reason = failure { store.import(Breaking(ByteArray(1_000), 10), listOf(model)) }
         assertEquals(Reason.STORAGE, reason)

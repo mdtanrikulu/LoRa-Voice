@@ -33,18 +33,22 @@ def f32(value):
 
 
 def quantise(values):
-    scale = f32(max(abs(v) for v in values) / 127)
-    # Python's round() rounds halves to even, as the specification requires.
-    return scale, [max(-127, min(127, round(v / scale))) for v in values]
+    scale = f32(max(abs(v) for v in values) / 8.75)
+    return scale, [max(0, min(15, math.floor(v / scale) + 8)) for v in values]
+
+
+def dequantise(scale, q):
+    return [f32((x - 7.5) * scale) for x in q]
 
 
 def seal(body):
     return body + struct.pack("<I", zlib.crc32(body))
 
 
-def profile_body(scale, q, model=MODEL, encoding=1, dimension=None):
+def profile_body(scale, q, model=MODEL, encoding=2, dimension=None, padding=0):
     head = struct.pack("<BHBBf", PROFILE, model, encoding, len(q) if dimension is None else dimension, scale)
-    return HEADER + head + struct.pack(f"<{len(q)}b", *q)
+    digits = [*q, padding] if len(q) % 2 else q
+    return HEADER + head + bytes(16 * high + low for high, low in zip(digits[::2], digits[1::2]))
 
 
 def encode_profile(values, model=MODEL):
@@ -124,13 +128,16 @@ def foreign(name, model, values):
     packet = encode_profile(values, model=model)
     scale, q = quantise(values)
     return {"name": name, "model_id": model, "profile_id": profile_id(packet), "packet_hex": packet.hex(),
-            "decoded_f32le_hex": floats_hex([f32(x * scale) for x in q])}
+            "decoded_f32le_hex": floats_hex(dequantise(scale, q))}
+
+
+# The peak of 1.09375 makes the scale exactly 0.125.
+ZERO_ID_PEAK = [1.09375]
 
 
 def with_zero_id():
-    """A packet that is valid except that its CRC is 0, found by solving for its last 16 values."""
-    scale, q = quantise(embedding(1))
-    body = bytearray(profile_body(scale, q))
+    """A packet that is valid except that its CRC is 0, found by solving for its last 32 values."""
+    body = bytearray(profile_body(*quantise(ZERO_ID_PEAK + [v / 4 for v in embedding(1)[1:]])))
     # CRC-32 is affine in its input, so solve for the last 32 value bits.
     base = zlib.crc32(body)
     rows = []
@@ -150,8 +157,16 @@ def with_zero_id():
         if target >> high & 1:
             target, flips = target ^ pivots[high][0], flips ^ pivots[high][1]
     body[-16:] = (int.from_bytes(body[-16:], "little") ^ flips).to_bytes(16, "little")
-    assert zlib.crc32(body) == 0 and 0x80 not in body[12:]
+    assert zlib.crc32(body) == 0
     return seal(bytes(body))
+
+
+def zero_id_embedding():
+    """The values of :func:`with_zero_id`, which an encoder has to refuse."""
+    digits = [int(digit, 16) for digit in with_zero_id()[12:-4].hex()]
+    values = ZERO_ID_PEAK + dequantise(0.125, digits[1:])
+    assert zlib.crc32(profile_body(*quantise(values))) == 0
+    return values
 
 
 def profile_vector(name, description, values):
@@ -166,14 +181,15 @@ def profile_vector(name, description, values):
         "quantised": q,
         "profile_id": profile_id(packet),
         "packet_hex": packet.hex(),
-        "decoded_f32le_hex": floats_hex([f32(x * scale) for x in q]),
+        "decoded_f32le_hex": floats_hex(dequantise(scale, q)),
     }
 
 
 def test_vectors():
-    ties = [0.0] * DIMENSION
-    # A peak of 127 makes the scale exactly 1, so these values are exact ties.
-    ties[:9] = [127.0, 0.5, 1.5, 2.5, -0.5, -1.5, -2.5, 126.5, -126.5]
+    edges = [0.0] * DIMENSION
+    # A peak of 8.75 makes the scale exactly 1, so that every step begins at a whole number.
+    below = [struct.unpack(">f", bytes.fromhex(word))[0] for word in ("3f7fffff", "40dfffff", "80000001", "c0e00001")]
+    edges[:16] = [8.75, -8.75, 1.0, -1.0, 7.0, -7.0, 8.0, -8.0, -0.0, 0.5, -0.5, 6.5, *below]
     one = [0.0] * DIMENSION
     one[100] = -3.25
 
@@ -191,18 +207,20 @@ def test_vectors():
         "profiles": [
             profile_vector("typical", "values in the range the encoder produces", embedding(1)),
             profile_vector("quiet", "very small values", embedding(2, 1e-6)),
-            profile_vector("round_half_to_even", "exact ties: 0.5 -> 0, 1.5 -> 2, 2.5 -> 2, 126.5 -> 126", ties),
+            profile_vector("edges_of_steps", "the scale is 1: a step includes its lower edge, and the ends are clipped", edges),
             profile_vector("single_negative_peak", "the peak is negative and everything else is zero", one),
-            profile_vector("near_ties", "differs when the division is done in binary32 or the scale is not rounded",
-                           bits("3f4fbb3e", "3b515dfa", "3b515dfa", "3ceb89ba")),
-            profile_vector("largest_peak", "the largest peak that is allowed", [1000.0, -1000.0, 0.5] + one[3:]),
-            profile_vector("subnormal", "a subnormal scale, so that the peak has to be clamped to 127",
-                           bits("000000be", "00000064", "800000be")),
+            profile_vector("near_edges_1", "differs when v / scale is done in binary32 or the scale is not rounded",
+                           bits("3fa55c55", "bf62c7c6", "bf3cfbcf")),
+            profile_vector("near_edges_2", "the same for positive values", bits("3f4e445d", "3e3c9646", "3eebbbd7")),
+            profile_vector("largest_peak", "the largest peak that is allowed", [875.0, -875.0, 0.5] + one[3:]),
+            profile_vector("subnormal", "a subnormal scale, which puts the peak far beyond the last step",
+                           bits("0000000d", "00000005", "8000000d")),
         ],
         "foreign_profiles": [
             foreign("private_model_64", 0x8001, embedding(3)[:64]),
             foreign("one_value", 0x8002, [0.5]),
-            foreign("largest", 0xFFFF, (embedding(4) + embedding(5))[:203]),
+            foreign("two_values", 0x8003, [0.5, -0.25]),
+            foreign("largest", 0xFFFF, (embedding(4) + embedding(5))[:255]),
         ],
         "unencodable_embeddings": [
             {"name": "all_zero", "embedding_f32le_hex": floats_hex([0.0] * DIMENSION)},
@@ -210,8 +228,9 @@ def test_vectors():
             {"name": "infinity", "embedding_f32le_hex": floats_hex([1.0] * (DIMENSION - 1) + [math.inf])},
             {"name": "scale_underflow",
              "embedding_f32le_hex": floats_hex(bits("00000001"))},
-            {"name": "peak_too_large", "embedding_f32le_hex": floats_hex([1001.0] + [0.5] * (DIMENSION - 1))},
+            {"name": "peak_too_large", "embedding_f32le_hex": floats_hex([876.0] + [0.5] * (DIMENSION - 1))},
             {"name": "peak_at_the_end_of_binary32", "embedding_f32le_hex": floats_hex(bits("7f7fffff"))},
+            {"name": "profile_id_zero", "embedding_f32le_hex": floats_hex(zero_id_embedding())},
         ],
         "requests": [
             {"name": "first_request", "model_id": 1, "known_profile_id": 0, "packet_hex": request().hex()},
@@ -239,7 +258,9 @@ def test_vectors():
             invalid("profile_truncated", "one byte short", good[:-1]),
             invalid("profile_trailing_byte", "one byte too long", good + b"\0"),
             invalid("profile_bit_flip", "profile id does not match", flipped),
-            invalid("profile_unknown_encoding", "encoding 2, valid checksum", seal(profile_body(scale, q, encoding=2))),
+            invalid("profile_draft_encoding", "one byte per value, as in drafts of version 2, valid checksum",
+                    seal(profile_body(scale, [0] * DIMENSION, encoding=1)[:12] + bytes(DIMENSION))),
+            invalid("profile_unknown_encoding", "encoding 3, valid checksum", seal(profile_body(scale, q, encoding=3))),
             invalid("profile_wrong_dimension", "191 values for model 1, valid checksum",
                     seal(profile_body(scale, q[:-1]))),
             invalid("profile_dimension_mismatch", "dimension field does not match the length, valid checksum",
@@ -248,15 +269,13 @@ def test_vectors():
             invalid("profile_negative_scale", "scale is negative, valid checksum", seal(profile_body(-scale, q))),
             invalid("profile_nan_scale", "scale is NaN, valid checksum", seal(profile_body(math.nan, q))),
             invalid("profile_infinite_scale", "scale is infinite, valid checksum", seal(profile_body(math.inf, q))),
-            invalid("profile_minus_128", "a value is -128, valid checksum", seal(profile_body(scale, [-128] + q[1:]))),
-            invalid("profile_scale_too_large", "127 times the scale is more than 1000, valid checksum",
-                    seal(profile_body(f32(1001 / 127), q))),
-            invalid("profile_overflowing_scale", "127 times the scale is not finite, valid checksum",
-                    seal(profile_body(f32(3e36), q))),
+            invalid("profile_padding_set", "three values and a fourth where zero belongs, valid checksum",
+                    seal(profile_body(scale, q[:3], model=0x8001, padding=1))),
+            invalid("profile_scale_too_large", "the next number after 100, valid checksum",
+                    seal(profile_body(struct.unpack(">f", bytes.fromhex("42c80001"))[0], q))),
+            invalid("profile_huge_scale", "values would not be finite, valid checksum", seal(profile_body(f32(3e38), q))),
             invalid("profile_model_zero", "model id 0 is reserved, valid checksum", seal(profile_body(scale, q, model=0))),
             invalid("profile_no_values", "dimension 0, valid checksum", seal(profile_body(scale, [], model=0x8001))),
-            invalid("profile_too_many_values", "dimension 204, valid checksum",
-                    seal(profile_body(scale, [1] * 204, model=0x8001))),
             invalid("profile_id_zero", "the checksum matches but is 0, which means no profile", with_zero_id()),
             invalid("request_truncated", "one byte short", request()[:-1]),
             invalid("request_trailing_byte", "one byte too long", request() + b"\0"),
@@ -283,6 +302,7 @@ SPLIT_CASES = [
     ("last_sentence_wins", "Go now! Run up? Stop it there", 20),
     ("decimal_point_is_not_an_end", "The value is 3.14159 and more", 18),
     ("terminator_at_prefix_end", "abcdefghi. klmnop", 10),
+    ("decimal_point_at_prefix_end", "The value is 3.14159 and", 15),
     ("long_word", "abcdefghijklmnopqrstuvwxyz", 10),
     ("word_then_long_word", "hi abcdefghijklmnopqrstuvwxyz", 10),
     ("two_byte_characters", "üöäüöäü", 5),
@@ -501,6 +521,17 @@ def requester_scenarios():
             text(2 + WEEK, ANN),
             text(302 + WEEK, ANN, send(ANN, ask, 303 + WEEK))),
         scenario(
+            "expired_profile_is_not_refreshed", "a text finds the profile expired, so the request carries the id 0",
+            text(0, ANN, send(ANN, ask, 1)),
+            packet(2, ANN, ANN_1, voice=id_1),
+            text(2 + WEEK, ANN, send(ANN, ask, 3 + WEEK))),
+        scenario(
+            "late_reply_keeps_the_count", "a reply after the window has closed changes nothing, so the next pause is longer",
+            text(0, ANN, send(ANN, ask, 1)),
+            packet(902, ANN, ANN_1),
+            text(903, ANN, send(ANN, ask, 904)),
+            text(1300, ANN)),
+        scenario(
             "unavailable_holds_for_an_hour", "no request for 3600 s after the reply",
             text(0, ANN, send(ANN, ask, 1)),
             packet(2, ANN, status(UNAVAILABLE)),
@@ -702,6 +733,12 @@ def responder_scenarios():
             text(1, ANN, send(ANN, ask, 2)),
             packet(3, ANN, ANN_1, voice=profile_id(ANN_1)),
             packet(4, ANN, ask, voice=profile_id(ANN_1)), sharing="everyone"),
+        scenario(
+            "answering_keeps_the_request", "answering a node neither repeats nor ends the request to it",
+            text(0, ANN, send(ANN, ask, 1)),
+            packet(1.5, ANN, ask, send(ANN, MINE, 1.5)),
+            text(2, ANN),
+            packet(3, ANN, ANN_1, voice=profile_id(ANN_1)), sharing="everyone"),
         scenario(
             "unchanged_is_rate_limited", "asking again with another id does not help",
             packet(0, ANN, request(mine), send(ANN, status(UNCHANGED), 0)),

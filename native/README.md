@@ -26,6 +26,7 @@ ctest --test-dir build --output-on-failure
 | `GGML_NATIVE` | `ON` | optimise for the CPU of the build machine; turn it off to distribute the library |
 | `GGML_CPU_ARM_ARCH` | empty | ARM target, for example `armv8.2-a+dotprod+fp16` |
 | `LORAVOICE_BUILD_TESTS` | `ON` at top level | build the tests |
+| `LORAVOICE_BUILD_TOOLS` | `OFF` | build `shrink_model`, see [Models](#models) |
 
 The engine's build files mention Rust. It is not needed: only the engine's HTTP
 server uses it, and that is not built.
@@ -48,6 +49,21 @@ The speech test runs when they are available and is skipped otherwise:
 LORAVOICE_MODELS_DIR=/path/to/models ctest --test-dir build --output-on-failure
 ```
 
+Two of these files are smaller versions of the ones Zyphra publishes: 822 MB instead of
+1 115 MB. The audio codes stay the same, and so does the voice as far as we could measure;
+the [evaluation](../docs/evaluation.md) has the numbers. To make them yourself, download
+the originals, which `models.json` names under `made_from`, and run
+
+```bash
+cmake -S native -B build -DCMAKE_BUILD_TYPE=Release -DLORAVOICE_BUILD_TOOLS=ON
+cmake --build build --parallel
+build/shrink_model backbone backbone-ptq.gguf backbone-ptq-out8.gguf
+build/shrink_model decoder zac-keep2.gguf zac-keep2-q8.gguf
+sha256sum *-out8.gguf *-q8.gguf     # the same as in models.json
+```
+
+The library reads the original files too.
+
 ## Example
 
 ```c
@@ -60,7 +76,7 @@ static int write_audio(const float * samples, size_t count, void * file) {
 
 int main(void) {
     lv_tts * tts;
-    if (lv_tts_open("backbone-ptq.gguf", "zac-keep2.gguf", 0, &tts) != LV_OK) {
+    if (lv_tts_open("backbone-ptq-out8.gguf", "zac-keep2-q8.gguf", 0, &tts) != LV_OK) {
         fprintf(stderr, "%s\n", lv_tts_last_error());
         return 1;
     }

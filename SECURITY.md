@@ -13,7 +13,7 @@ The latest release and the `main` branch receive fixes.
 
 - A voice leaves a device only after its owner turned sharing on, only when a node
   asks for it, and only to that node.
-- Recordings are not kept. Only the 208-byte profile of your own voice is stored.
+- Recordings are not kept. Only the 112-byte profile of your own voice is stored.
 - Other people's profiles are kept in memory and are gone after a restart.
 - Recognition and synthesis run on the device. After the models are installed,
   nothing uses the internet.

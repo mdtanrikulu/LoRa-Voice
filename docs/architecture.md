@@ -25,6 +25,11 @@ the [design decisions](decisions/README.md).
 platforms share no code apart from `native/`, which is what keeps the specification
 honest: two independent implementations have to agree with the same test files.
 
+`demo/` is a web page with its own small implementation of the protocol, tested with the
+same files. Its radio is simulated and its speech was made beforehand with `native/`.
+`demo/spec/` shows the specification. Its text is created from `core/protocol.md`, and a
+test fails when the two differ.
+
 ## Path of a message
 
 ```
@@ -51,7 +56,7 @@ receiving device, and no audio codes are ever sent over the radio.
 ## Path of a voice
 
 ```
- recording, 10 to 60 s ──▶ speaker encoder ──▶ 192 numbers ──▶ 208-byte profile
+ recording, 10 to 60 s ──▶ speaker encoder ──▶ 192 numbers ──▶ 112-byte profile
  (discarded afterwards)                                         (stored on own device)
                                                                       │ on request
  synthesiser ◀── 192 numbers ◀── profile cache in memory ◀────────────┘ if sharing is on

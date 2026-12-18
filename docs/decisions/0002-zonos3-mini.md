@@ -19,5 +19,5 @@ languages. [The evaluation](../evaluation.md) found the one-packet voice no wors
 than the model's reference-clip mode.
 
 **Consequences.** Models take 1.16 GB of storage, and a phone needs several
-gigabytes of free memory. The model registry in the protocol leaves room for
-lighter models under their own ids.
+gigabytes of free memory. [Decision 8](0008-smaller-model-files.md) reduced both.
+The model registry in the protocol leaves room for lighter models under their own ids.

@@ -31,8 +31,12 @@ LIBRARY_VARIABLE: Final = "LORAVOICE_TTS_LIBRARY"
 ABI_VERSION: Final = 1
 SAMPLE_RATE: Final = 44_100
 SPEAKER_DIMENSION: Final = 192
-MAX_SECONDS: Final = 60
-"""Upper bound on the audio of one message. 200 bytes of text stay well below it."""
+MAX_SECONDS: Final = 120
+"""Upper bound on the audio of one message, and the most the library allows.
+
+200 bytes of prose take about 15 seconds, but 200 digits that are read out one by one
+take more than a minute.
+"""
 
 _OK, _ERR_ARGUMENT, _ERR_MODEL, _ERR_ENGINE, _ERR_CANCELLED = range(5)
 
@@ -207,7 +211,7 @@ def embed_speaker(encoder: Path, recording: Recording) -> tuple[float, ...]:
 class SpeechEngine:
     """A loaded voice model.
 
-    Loading takes a moment and about 1.5 GB of memory, so keep one instance. It may
+    Loading takes a moment and about 1 GB of memory, so keep one instance. It may
     be shared between threads; synthesis calls run one after the other.
     """
 

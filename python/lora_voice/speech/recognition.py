@@ -78,10 +78,15 @@ class RecognitionModel:
         return damaged
 
     def download(self, models: Path, progress: Callable[[str, float], None]) -> None:
-        """Fetch missing files. Moonshine resumes and verifies them itself."""
+        """Fetch what is missing or damaged. Moonshine resumes and verifies downloads.
+
+        It takes every file of the right size for a good one, though.
+        """
         from moonshine_voice.download import download_model_from_info, find_model_info
 
         try:
+            for name in self.damaged_files(models):
+                (self.directory(models) / name).unlink(missing_ok=True)
             download_model_from_info(
                 find_model_info(self.language, self.arch),
                 cache_root=_cache_root(models),

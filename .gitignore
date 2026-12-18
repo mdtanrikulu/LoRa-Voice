@@ -1,9 +1,11 @@
 # OS
 .DS_Store
 
-# models
+# models, and what is prepared for a release
 models/voice.wav
 checkpoints/
+*.gguf
+/dist/
 
 # python
 __pycache__/

@@ -37,9 +37,20 @@ def test_loop_survives_failing_actions(caplog: pytest.LogCaptureFixture) -> None
 
 def test_stopped_loop_drops_waiting_actions() -> None:
     loop = EventLoop()
+    running, release = threading.Event(), threading.Event()
+    done: list[str] = []
+
+    def block() -> None:
+        running.set()
+        release.wait()
+
     loop.start()
-    loop.call_at(loop.now() + 1000, pytest.fail)
+    loop.post(block)
+    assert running.wait(5)
+    loop.post(lambda: done.append("waited"))
+    threading.Timer(0.05, release.set).start()
     loop.stop()
+    assert done == []
     EventLoop().stop()
 
 
@@ -76,6 +87,8 @@ def test_stopping_a_worker_drops_what_is_waiting() -> None:
 
     worker.submit(block)
     assert running.wait(5)
-    worker.submit(pytest.fail)
+    done: list[str] = []
+    assert worker.submit(lambda: done.append("waited"))
     threading.Timer(0.05, release.set).start()
     worker.stop()
+    assert done == []

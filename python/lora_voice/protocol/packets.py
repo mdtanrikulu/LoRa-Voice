@@ -20,8 +20,8 @@ ZONOS3_MINI: Final = 0x0001
 MODEL_DIMENSIONS: Final[Mapping[int, int]] = MappingProxyType({ZONOS3_MINI: 192})
 """Embedding length of every registered voice model (section 5)."""
 
-MAX_PEAK: Final = 1000.0
-"""Largest magnitude a profile may stand for. Real embeddings stay near 1."""
+MAX_SCALE: Final = 100.0
+"""Widest step between two values. Real embeddings stay near 0.1."""
 
 _MAGIC: Final = b"LV"
 _COMMON: Final = struct.Struct("<2sBB")
@@ -31,9 +31,11 @@ _REQUEST: Final = struct.Struct("<HHI")
 _STATUS: Final = struct.Struct("<B3x")
 _FLOAT32: Final = struct.Struct("<f")
 
-_INT8_LINEAR: Final = 0x01
-_PROFILE_OVERHEAD: Final = _COMMON.size + _PROFILE.size + _PROFILE_ID.size
-_MAX_DIMENSION: Final = MAX_CONTROL_BYTES - _PROFILE_OVERHEAD
+_FOUR_BIT_LINEAR: Final = 0x02
+_STEPS_TO_PEAK: Final = 8.75
+_VALUES_OFFSET: Final = _COMMON.size + _PROFILE.size
+_PROFILE_OVERHEAD: Final = _VALUES_OFFSET + _PROFILE_ID.size
+_MAX_DIMENSION: Final = 0xFF
 
 
 class _Type(IntEnum):
@@ -74,12 +76,12 @@ def _is_valid_dimension(model_id: int, count: int) -> bool:
 
 def _is_valid_scale(scale: float) -> bool:
     # Written so that NaN fails too.
-    return scale > 0 and _binary32(scale * 127) <= MAX_PEAK
+    return 0 < scale <= MAX_SCALE
 
 
 @dataclass(frozen=True)
 class VoiceProfile:
-    """A quantised speaker embedding.
+    """A speaker embedding, quantised to whole numbers from 0 to 15.
 
     Equality and hashing use all fields, which is the same as comparing packets.
     The values are biometric data and therefore left out of the representation.
@@ -107,11 +109,11 @@ class VoiceProfile:
             raise UnencodableEmbeddingError("the embedding contains a non-finite value")
 
         # Python floats are binary64, so both divisions have the precision the
-        # specification asks for, and round() rounds halves to even.
-        scale = _binary32(max(map(abs, vector)) / 127)
+        # specification asks for.
+        scale = _binary32(max(map(abs, vector)) / _STEPS_TO_PEAK)
         if not _is_valid_scale(scale):
             raise UnencodableEmbeddingError("the embedding is zero, too small or too large")
-        values = tuple(max(-127, min(127, round(value / scale))) for value in vector)
+        values = tuple(max(0, min(15, math.floor(value / scale) + 8)) for value in vector)
         profile = cls(model_id, scale, values)
         if profile.profile_id == 0:
             raise UnencodableEmbeddingError("the profile id is 0, which is reserved")
@@ -120,10 +122,12 @@ class VoiceProfile:
     @cached_property
     def _body(self) -> bytes:
         count = len(self.values)
+        # Each value is one hexadecimal digit, and 0 fills up the last byte.
+        digits = "".join(f"{value:x}" for value in self.values) + "0" * (count % 2)
         return (
             _header(_Type.VOICE_PROFILE)
-            + _PROFILE.pack(self.model_id, _INT8_LINEAR, count, self.scale)
-            + struct.pack(f"<{count}b", *self.values)
+            + _PROFILE.pack(self.model_id, _FOUR_BIT_LINEAR, count, self.scale)
+            + bytes.fromhex(digits)
         )
 
     @cached_property
@@ -132,29 +136,29 @@ class VoiceProfile:
         return zlib.crc32(self._body)
 
     def encode(self) -> bytes:
-        """The packet, 208 bytes for a ZONOS3-Mini profile."""
+        """The packet, 112 bytes for a ZONOS3-Mini profile."""
         return self._body + _PROFILE_ID.pack(self.profile_id)
 
     def embedding(self) -> tuple[float, ...]:
         """The dequantised embedding, to be given to the synthesiser unchanged."""
-        return tuple(_binary32(value * self.scale) for value in self.values)
+        return tuple(_binary32((value - 7.5) * self.scale) for value in self.values)
 
     @classmethod
     def _parse(cls, payload: bytes) -> VoiceProfile | None:
         if len(payload) < _PROFILE_OVERHEAD:
             return None
         model_id, encoding, count, scale = _PROFILE.unpack_from(payload, _COMMON.size)
-        if encoding != _INT8_LINEAR or len(payload) != _PROFILE_OVERHEAD + count:
+        if encoding != _FOUR_BIT_LINEAR or len(payload) != _PROFILE_OVERHEAD + (count + 1) // 2:
             return None
         if not _is_valid_dimension(model_id, count) or not _is_valid_scale(scale):
             return None
-        values = struct.unpack_from(f"<{count}b", payload, _COMMON.size + _PROFILE.size)
-        if -128 in values:
+        digits = [int(digit, 16) for digit in payload[_VALUES_OFFSET : -_PROFILE_ID.size].hex()]
+        if any(digits[count:]):
             return None
         (profile_id,) = _PROFILE_ID.unpack_from(payload, len(payload) - _PROFILE_ID.size)
         if profile_id == 0 or profile_id != zlib.crc32(payload[: -_PROFILE_ID.size]):
             return None
-        return cls(model_id, scale, values)
+        return cls(model_id, scale, tuple(digits[:count]))
 
 
 @dataclass(frozen=True)

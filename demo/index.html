@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LoRa-Voice demo</title>
+<meta name="description" content="Watch two simulated radios exchange text and voices, and hear the result.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffcf33'/%3E%3Cpath d='M7 13v6M12 8v16M17 11v10M22 6v20M27 13v6' stroke='%230b2b33' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+
+<header class="scene" id="scene">
+  <svg class="land" viewBox="0 0 1440 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <circle class="sun" cx="720" cy="330" r="120"/>
+    <path class="far" d="M0 470 150 380 250 430 420 300 560 420 690 360 850 450 1010 320 1170 430 1290 370 1440 450V800H0Z"/>
+    <path class="far-light" d="M420 300 560 420 470 392 440 360ZM1010 320 1170 430 1070 400 1040 366ZM150 380 250 430 190 418Z"/>
+    <path class="mid" d="M0 520C150 440 300 450 450 530S760 610 900 550 1220 440 1440 510V800H0Z"/>
+    <path class="near" d="M0 560C160 500 330 520 480 610S880 690 1010 610 1290 510 1440 560V800H0Z"/>
+    <g class="trees"><path d="M668 676l15-46 15 46ZM700 682l11-34 11 34ZM752 680l14-42 14 42Z"/></g>
+  </svg>
+
+  <nav aria-label="Project">
+    <strong>LoRa-Voice</strong>
+    <span><a href="spec/">Specification</a><a href="https://github.com/mdtanrikulu/LoRa-Voice">Source on GitHub</a></span>
+  </nav>
+
+  <div class="title">
+    <h1>A voice that fits in one radio packet</h1>
+    <p>Words travel as text. The voice follows once, in 112 bytes, and the other radio speaks with it.</p>
+    <div class="row">
+      <button class="main" id="play">Play the exchange</button>
+      <button class="plain" id="sound"><span class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Sound is on</span></button>
+    </div>
+  </div>
+
+  <div class="stage" id="stage" aria-hidden="true">
+    <div class="person left" id="person-a"></div>
+    <div class="person right" id="person-b"></div>
+    <div class="bubble left" id="bubble-a" hidden></div>
+    <div class="bubble right" id="bubble-b" hidden></div>
+    <div class="chip" id="chip" hidden></div>
+  </div>
+
+  <div class="radios">
+    <section class="radio" id="radio-a"></section>
+    <section class="radio" id="radio-b"></section>
+  </div>
+</header>
+
+<main>
+  <section class="band now" aria-labelledby="now-title">
+    <ol class="steps" id="steps">
+      <li><b>Speak</b><span>Speech becomes text</span></li>
+      <li><b>Text</b><span>The words go out</span></li>
+      <li><b>Ask</b><span>Who is that? Ask</span></li>
+      <li><b>Voice</b><span>Sent back, only once</span></li>
+      <li><b>Hear</b><span>Spoken in that voice</span></li>
+    </ol>
+    <div class="caption" aria-live="polite">
+      <h2 id="now-title">Two people, two radios, no internet</h2>
+      <p id="now-text">Neither radio has heard the other yet, so both voice slots are empty. Press play to fill them.</p>
+    </div>
+  </section>
+
+  <section class="band try" id="try" aria-labelledby="try-title">
+    <div class="half">
+      <h2 id="try-title">Send your own message</h2>
+      <div class="field">
+        <span class="label" id="speaker-label">Who speaks?</span>
+        <div class="segments" id="speaker" role="radiogroup" aria-labelledby="speaker-label"></div>
+      </div>
+      <div class="field">
+        <span class="label">Pick a sentence</span>
+        <div class="lines" id="lines"></div>
+      </div>
+      <form class="field" id="own">
+        <label class="label" for="own-text">Or write one</label>
+        <div class="row">
+          <input id="own-text" maxlength="1000" autocomplete="off" placeholder="Any text, also long ones">
+          <button class="main" type="submit">Send</button>
+        </div>
+        <small>The speech model is too large for a web page, so your browser's own voice reads this one if it can.</small>
+      </form>
+    </div>
+
+    <div class="half">
+      <h2>Change the conditions</h2>
+      <div class="people" id="people"></div>
+      <div class="field">
+        <label class="label" for="preset">Radio setting</label>
+        <select id="preset"></select>
+      </div>
+      <label class="switch"><input type="checkbox" id="lose"><span>Lose the next voice packet</span></label>
+      <div class="field">
+        <span class="label">Let time pass</span>
+        <div class="row">
+          <button class="plain" data-wait="300">5 minutes</button>
+          <button class="plain" data-wait="3600">1 hour</button>
+          <button class="plain" data-wait="86400">1 day</button>
+          <button class="plain" id="reset">Start over</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band log" aria-labelledby="log-title">
+    <div class="log-head">
+      <h2 id="log-title">Everything that went over the air</h2>
+      <p class="totals" id="totals"></p>
+    </div>
+    <p id="log-empty">Nothing yet. Press play, or send a message.</p>
+    <table id="log" hidden>
+      <thead><tr><th>From</th><th>Packet</th><th class="n">Bytes</th><th class="n">On air</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section class="band lab" id="lab" aria-labelledby="lab-title">
+    <h2 id="lab-title">What is in those 112 bytes?</h2>
+    <p class="lead">Not sound. A model listens to a short recording and describes the voice with 192 numbers. Choose someone and follow their voice through the radio.</p>
+    <div class="voices" id="voices" role="radiogroup" aria-label="Voice"></div>
+
+    <div class="flow">
+      <section>
+        <h3>Recorded once</h3>
+        <div class="stack-box" id="recording"></div>
+        <p id="recording-note"></p>
+      </section>
+      <section>
+        <h3>Sent as 192 numbers</h3>
+        <div class="print-box" id="big-print"></div>
+        <p>Each ray is one number: outward if positive, inward if negative.</p>
+      </section>
+      <section>
+        <h3>Spoken by the other radio</h3>
+        <div class="stack-box" id="spoken"></div>
+        <p>Made from the text and the packet alone. The recording contains none of these sentences.</p>
+      </section>
+    </div>
+
+    <div class="packet">
+      <div class="packet-head">
+        <h3>The packet itself</h3>
+        <p id="verdict" aria-live="polite"></p>
+      </div>
+      <div class="hex" id="hex" aria-hidden="true"></div>
+      <ul class="legend">
+        <li class="f-head">Marker and type</li><li class="f-model">Voice model and size</li><li class="f-scale">Scale</li><li class="f-value">192 voice values, one per digit</li><li class="f-sum">Checksum</li>
+      </ul>
+      <div class="row">
+        <button class="plain" id="damage">Damage a random byte</button>
+        <button class="plain" id="repair" disabled>Repair</button>
+        <span class="hint">or click any byte</span>
+      </div>
+      <p class="more"><a href="spec/#section-3">What every byte means</a></p>
+    </div>
+  </section>
+
+  <section class="band cost" aria-labelledby="cost-title">
+    <h2 id="cost-title">Why not send the sound?</h2>
+    <p class="lead">Everyone on a mesh shares one slow channel. Time on air with the <b id="cost-preset"></b> setting:</p>
+    <div class="bars" id="bars"></div>
+    <p class="fine">Audio with Codec 2 at 1.3 kbit/s, which was made for speech over slow radio links. The sentence is "<span id="cost-line"></span>"</p>
+  </section>
+
+  <section class="band truth" aria-labelledby="truth-title">
+    <h2 id="truth-title">What is real here</h2>
+    <div class="columns">
+      <div>
+        <h3>Real</h3>
+        <ul>
+          <li>The voices. The project's speech engine made them beforehand, from the exact packets you see.</li>
+          <li>The packets and the rules for asking, sharing and waiting. This page passes the same test files as the apps.</li>
+          <li>The time on air, calculated for each packet.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Simulated</h3>
+        <ul>
+          <li>The radios, the distance and the clock. The animation runs faster than a slow radio would.</li>
+          <li>Speech recognition. The text is already known here, while real recognition makes mistakes.</li>
+          <li>LoRa-Voice has not been tested on real radios yet.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Good to know</h3>
+        <ul>
+          <li>Sharing your voice is off until you turn it on. In this demo both people did.</li>
+          <li>A familiar voice does not prove who is speaking.</li>
+          <li>The voices are samples published with the speech model, not users.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="band">
+  <a href="https://github.com/mdtanrikulu/LoRa-Voice">LoRa-Voice on GitHub</a>
+  <a href="spec/">Protocol specification</a>
+  <p>This page makes no connections to other servers and stores nothing. Voice samples and speech model: ZONOS3-Mini by Zyphra. Meshtastic is a registered trademark of Meshtastic LLC; this project is not affiliated with it.</p>
+</footer>
+<noscript><p class="band">This demo needs JavaScript.</p></noscript>
+</body>
+</html>

@@ -2,7 +2,7 @@
 
 **Context.** Meshtastic's default preset, Long Fast, carries about 1 kbit/s in
 theory, shared by everyone in range and repeated by every relay. A packet holds
-at most 233 bytes of data, and about 200 once encryption and overhead are counted.
+at most 232 bytes of data if it goes to everyone, and 220 if it is encrypted for one node.
 
 **Options.**
 
@@ -14,7 +14,8 @@ at most 233 bytes of data, and about 200 once encryption and overhead are counte
 | Text, plus a voice profile sent once | about 70 bytes, 1 packet | yes |
 
 **Decision.** Transcribe on the sender, synthesise on the receiver, and transfer
-a 208-byte voice profile once per pair of nodes.
+a 208-byte voice profile once per pair of nodes. Since [decision 7](0007-four-bits-per-value.md)
+it has 112 bytes.
 
 **Consequences.** A sentence costs one packet, and people without LoRa-Voice can
 read it. Every device needs a speech recogniser and a synthesiser. Recognition

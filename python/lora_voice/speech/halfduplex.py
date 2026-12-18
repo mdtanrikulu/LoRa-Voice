@@ -26,6 +26,7 @@ class HalfDuplexGate:
         self._playing = 0
         self._closed_at = float("-inf")
         self._reopens_at = float("-inf")
+        self._opened_at = float("-inf")
 
     @contextmanager
     def playback(self) -> Iterator[None]:
@@ -33,6 +34,7 @@ class HalfDuplexGate:
         with self._lock:
             now = self._clock()
             if self._playing == 0 and now >= self._reopens_at:
+                self._opened_at = self._reopens_at
                 self._closed_at = now
             self._playing += 1
             self._reopens_at = float("inf")
@@ -45,6 +47,10 @@ class HalfDuplexGate:
                     self._reopens_at = self._clock() + self._tail
 
     def accepts(self, start: float, end: float) -> bool:
-        """Whether audio captured from ``start`` to ``end`` is free of playback."""
+        """Whether audio captured from ``start`` to ``end`` is free of playback.
+
+        Audio from before the second to last playback is refused, free or not.
+        """
         with self._lock:
-            return end <= self._closed_at or start >= self._reopens_at
+            between = self._opened_at <= start and end <= self._closed_at
+            return between or start >= self._reopens_at

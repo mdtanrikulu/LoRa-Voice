@@ -21,7 +21,7 @@ implementation of the [LoRa-Voice protocol](../core/protocol.md).
 You need
 
 - Linux or macOS with Python 3.10 or newer,
-- about 1.5 GB of disk space for the models and 2 GB of free memory,
+- about 1 GB of disk space for the models and 1.5 GB of free memory,
 - a Meshtastic device that is set up and connected by USB, network or Bluetooth,
 - a microphone and a loudspeaker, better a headset.
 
@@ -91,7 +91,7 @@ sharing = ["!a1b2c3d4"]   # or "everyone"
 ```
 
 When a node hears you for the first time, it asks for your voice and gets a single packet of
-208 bytes. Your first message may wait up to ten seconds for it.
+112 bytes. Your first message may wait up to ten seconds for it.
 
 ## Commands
 
@@ -124,7 +124,7 @@ When a node hears you for the first time, it asks for your voice and gets a sing
 | `-o FILE` | `say` | write a WAV file instead of playing |
 | `--i-have-consent` | `say`, `voice` | confirm consent without being asked, for scripts |
 | `--config FILE` | all | use another configuration file |
-| `-v`, `-vv` | all | log what happens; `-vv` includes the contents of messages |
+| `-v`, `-vv` | all | log what happens; `-vv` logs more details |
 
 Exit codes: 0 success, 1 failure, 2 wrong usage or configuration, 130 interrupted with Ctrl+C.
 
@@ -195,7 +195,7 @@ forbids commercial use. `models download` prints the license.
 - On Meshtastic's default channel everyone can read along, and node numbers can be forged. **A
   familiar voice does not prove who sent a message.**
 
-Message texts appear in the log only with `-vv`.
+The log contains neither message texts nor profiles nor keys, also not with `-vv`.
 
 ## Use as a library
 
@@ -207,7 +207,7 @@ from lora_voice.protocol import ProfileSession, VoiceProfile, parse_packet, spli
 
 profile = VoiceProfile.from_embedding([0.1] * 192)
 assert parse_packet(profile.encode()) == profile
-assert len(profile.encode()) == 208
+assert len(profile.encode()) == 112
 
 session = ProfileSession(local_node=0x22, model_id=1)
 effects = session.on_text(sender=0x11, now=0.0, jitter=1.0)

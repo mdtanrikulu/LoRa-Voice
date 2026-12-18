@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import queue
 import threading
+import time
 from collections.abc import Iterator
 from types import SimpleNamespace
 from typing import Any
@@ -169,6 +170,71 @@ def test_lost_connection_is_opened_again(
     assert handler.next() == ("text", ANN, ME, "hello again")
 
 
+def test_sending_fails_as_long_as_the_connection_is_lost(
+    radio: MeshtasticRadio, device: SimulatedDevice
+) -> None:
+    """The library on its own would discard what is sent meanwhile, without an error."""
+    device.accepting = False
+    device.disconnect()
+    time.sleep(0.5)
+    with pytest.raises(RadioError):
+        radio.send_text("Is anybody there?")
+    started = time.monotonic()
+    radio.close()
+    assert time.monotonic() - started < 5
+    assert device.sent.empty()
+
+
+def test_texts_keep_the_distance_the_firmware_demands(
+    radio: MeshtasticRadio, device: SimulatedDevice
+) -> None:
+    for text in ("one", "two"):
+        radio.send_text(text)
+        radio.send_packet(b"LV", BOB)  # Control packets need no distance.
+    received = [device.sent.get(timeout=WAIT).decoded.payload for _ in range(4)]
+    assert received == [b"one", b"LV", b"two", b"LV"]
+    assert device.refused.empty()
+
+
+def test_closing_does_not_wait_for_the_next_text(radio: MeshtasticRadio) -> None:
+    radio.send_text("one")
+    errors: list[RadioError] = []
+
+    def send() -> None:
+        try:
+            radio.send_text("two")
+        except RadioError as error:
+            errors.append(error)
+
+    thread = threading.Thread(target=send)
+    started = time.monotonic()
+    thread.start()
+    radio.close()
+    thread.join(WAIT)
+    assert time.monotonic() - started < 2
+    assert errors
+
+
+def test_packets_that_arrive_while_connecting_are_kept(
+    device: SimulatedDevice, handler: Handler
+) -> None:
+    """The device hands over what it received while the computer was away."""
+    device.early = [mesh_packet(BOB, b"%d" % i, TEXT_PORT, to=BROADCAST) for i in range(20)]
+
+    def connect(config: RadioConfig) -> Any:
+        interface = open_interface(config)
+        time.sleep(0.5)
+        return interface
+
+    radio = MeshtasticRadio(RadioConfig("tcp", device.address), connect)
+    radio.open(handler)
+    try:
+        assert handler.next() == ("connected", ME)
+        assert [handler.next()[3] for _ in range(20)] == [str(i) for i in range(20)]
+    finally:
+        radio.close()
+
+
 def test_nothing_arrives_after_closing(device: SimulatedDevice, handler: Handler) -> None:
     from pubsub import pub
 
@@ -276,12 +342,12 @@ def test_tcp_addresses(
 ) -> None:
     from meshtastic import tcp_interface
 
-    monkeypatch.setattr(
-        tcp_interface,
-        "TCPInterface",
-        lambda host, timeout, **options: (host, options["portNumber"]),
-    )
-    assert open_interface(RadioConfig("tcp", address)) == expected
+    class Interface:
+        def __init__(self, host: str, portNumber: int, timeout: int) -> None:  # noqa: N803
+            self.target = host, portNumber
+
+    monkeypatch.setattr(tcp_interface, "TCPInterface", Interface)
+    assert open_interface(RadioConfig("tcp", address)).target == expected
 
 
 def test_bluetooth_gets_the_address(monkeypatch: pytest.MonkeyPatch) -> None:

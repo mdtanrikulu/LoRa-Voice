@@ -20,7 +20,7 @@ def test_only_the_packet_is_stored_and_only_for_the_owner() -> None:
     assert load_profile(path) is None
     save_profile(path, PROFILE)
     assert path.read_bytes() == PROFILE.encode()
-    assert len(path.read_bytes()) == 208
+    assert len(path.read_bytes()) == 112
     assert load_profile(path) == PROFILE
     assert [file.name for file in path.parent.iterdir()] == [path.name]
     if os.name == "posix":

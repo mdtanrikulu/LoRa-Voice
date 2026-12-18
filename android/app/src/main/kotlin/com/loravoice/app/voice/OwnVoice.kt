@@ -14,7 +14,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 /**
- * The user's own voice, stored as the 208-byte packet that other nodes may ask for. The recording it was made from is
+ * The user's own voice, stored as the 112-byte packet that other nodes may ask for. The recording it was made from is
  * never stored.
  */
 class OwnVoice(private val file: File, private val dispatcher: CoroutineDispatcher = Dispatchers.IO) {

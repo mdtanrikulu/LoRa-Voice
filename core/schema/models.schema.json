@@ -44,7 +44,7 @@
           "dimension": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 203
+            "maximum": 255
           },
           "normalise": {
             "type": "boolean"
@@ -116,6 +116,25 @@
                 "sha256": {
                   "type": "string",
                   "pattern": "^([0-9a-f]{2}){32}$"
+                },
+                "made_from": {
+                  "description": "The published file that native/tools/shrink_model.cpp turned into this one.",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "url",
+                    "sha256"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "pattern": "^https://"
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^([0-9a-f]{2}){32}$"
+                    }
+                  }
                 }
               }
             }

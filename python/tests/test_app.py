@@ -145,8 +145,13 @@ def test_speech_from_one_microphone_to_the_other_loudspeaker() -> None:
         ann_radio, own_profile=lambda: ANNS_VOICE, sharing="everyone"
     )
     bob, bob_display, loudspeaker, bobs_microphone = make(bob_radio)
+
     # What Bob's loudspeaker plays also reaches Bob's microphone.
-    loudspeaker.on_sound = lambda: bobs_microphone.hear("feedback")
+    def feed_back() -> None:
+        bobs_microphone.hear("feedback")
+        bob._listener._queue.put(None)  # type: ignore[union-attr]
+
+    loudspeaker.on_sound = feed_back
     with bob, ann:
         microphone.hear("Hello ")
         microphone.hear("Bob.")
@@ -159,19 +164,21 @@ def test_speech_from_one_microphone_to_the_other_loudspeaker() -> None:
     assert [message.text for message in bob_display.messages] == ["Hello Bob."]
     (audio,) = loudspeaker.heard
     assert len(audio) == len("Hello Bob.")
-    assert audio[0] == pytest.approx(1.0), "spoken in Ann's voice"
+    assert audio[0] == pytest.approx(ANNS_VOICE.embedding()[0]), "spoken in Ann's voice"
 
 
 def test_failed_start_releases_everything() -> None:
     radio = DirectRadio(ANN)
     radio.fails = True
-    application, _, _, microphone = make(radio)
+    freed: list[bool] = []
+    application, _, _, microphone = make(radio, on_stop=lambda: freed.append(True))
     with pytest.raises(RadioError), application:
         pytest.fail("not reached")
     assert not microphone.started
     recogniser = application._listener._recogniser  # type: ignore[union-attr]
     assert isinstance(recogniser, LetterRecogniser)
     assert recogniser.closed
+    assert freed
     names = [thread.name for thread in threading.enumerate()]
     assert not any(name.startswith("lora-voice") for name in names)
 

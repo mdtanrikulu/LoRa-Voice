@@ -1,0 +1,133 @@
+<!doctype html>
+<!-- Created by tools/build_spec.js from core/protocol.md and tools/spec-template.html. Edit those. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LoRa-Voice protocol, version 2</title>
+<meta name="description" content="The complete LoRa-Voice protocol: text messages, three small control packets and the rules for exchanging voices.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffcf33'/%3E%3Cpath d='M7 13v6M12 8v16M17 11v10M22 6v20M27 13v6' stroke='%230b2b33' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preload" href="../fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="spec.css">
+<script type="module" src="spec.js"></script>
+</head>
+<body>
+
+<header class="scene">
+  <svg class="land" viewBox="0 0 1440 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <circle class="sun" cx="1090" cy="300" r="120"/>
+    <path class="far" d="M0 470 150 380 250 430 420 300 560 420 690 360 850 450 1010 320 1170 430 1290 370 1440 450V800H0Z"/>
+    <path class="far-light" d="M420 300 560 420 470 392 440 360ZM1010 320 1170 430 1070 400 1040 366ZM150 380 250 430 190 418Z"/>
+    <path class="mid" d="M0 520C150 440 300 450 450 530S760 610 900 550 1220 440 1440 510V800H0Z"/>
+    <path class="near" d="M0 560C160 500 330 520 480 610S880 690 1010 610 1290 510 1440 560V800H0Z"/>
+  </svg>
+  <nav aria-label="Project">
+    <strong><a href="../">LoRa-Voice</a></strong>
+    <span><a href="../">Demo</a><a href="https://github.com/mdtanrikulu/LoRa-Voice">Source on GitHub</a></span>
+  </nav>
+  <div class="title">
+    <h1>Plain text and three small packets</h1>
+    <p>That is the whole LoRa-Voice protocol, version 2. This page has everything you need to build your own.</p>
+  </div>
+  <div class="family" id="family">
+    <a class="radio" href="#section-3-2"><b>Request</b><span>“Whose voice is this?”</span><div class="cells" data-packet="request"></div><small>12 bytes</small></a>
+    <a class="radio" href="#section-3-3"><b>Status</b><span>“No change” or “not shared”</span><div class="cells" data-packet="status"></div><small>8 bytes</small></a>
+    <a class="radio" href="#section-3-1"><b>Voice profile</b><span>How someone sounds, sent once</span><div class="cells" data-packet="profile"></div><small>112 bytes</small></a>
+  </div>
+</header>
+
+<section class="band path" aria-labelledby="path-title">
+  <h2 id="path-title">Build one in six steps</h2>
+  <p class="lead">Each step works and can be tested without the next. For the first three, test files tell you when it is right, in any programming language.</p>
+  <ol>
+    <li><a href="#section-6">Split text</a><span>Check against <a href="https://github.com/mdtanrikulu/LoRa-Voice/blob/main/core/test-vectors.json">test vectors</a></span></li>
+    <li><a href="#section-3">Read and write packets</a><span>Same file, byte for byte</span></li>
+    <li><a href="#section-4">Decide when to ask and answer</a><span>Check against <a href="https://github.com/mdtanrikulu/LoRa-Voice/blob/main/core/session-scenarios.json">session scenarios</a></span></li>
+    <li><a href="#section-2">Connect a radio</a><span>Meshtastic ports 1 and 256</span></li>
+    <li><a href="#section-5">Add speech</a><span>Recognition and a voice model</span></li>
+    <li><a href="#section-4-4">Close the microphone</a><span>While the loudspeaker plays</span></li>
+  </ol>
+</section>
+
+<div class="doc">
+  <details class="contents" id="contents" open>
+    <summary>Contents</summary>
+    <nav aria-label="Contents"><ol>
+<!-- contents -->
+    </ol></nav>
+  </details>
+  <main>
+<!-- text -->
+  </main>
+</div>
+
+<!-- figure 1 -->
+<figure class="panel sequence" aria-label="How Bob gets Alice's voice">
+  <div class="ends"><b>Alice</b><b>Bob</b></div>
+  <ol>
+    <li><p>Speaks. The device turns it into text</p><div class="arrow right"><b>Text message</b><small>to everyone</small></div><p>Has no voice for Alice yet</p></li>
+    <li><p></p><div class="arrow left"><b>Request</b><small>12 bytes, to Alice only</small></div><p>Asks for it</p></li>
+    <li><p>Is sharing a voice</p><div class="arrow right thick"><b>Voice profile</b><small>112 bytes, to Bob only</small></div><p>Keeps it, and speaks the text in Alice's voice</p></li>
+    <li><p>Speaks again</p><div class="arrow right"><b>Text message</b><small>to everyone</small></div><p>Speaks at once. Nothing to ask for</p></li>
+  </ol>
+  <figcaption><a href="../">Watch and hear it in the demo</a></figcaption>
+</figure>
+<!-- end -->
+
+<!-- figure 2.2 -->
+<figure class="panel" id="airtime">
+  <h4>Work out the time on air</h4>
+  <div class="controls">
+    <label class="field"><span class="label">Payload: <output id="air-bytes"></output></span><input type="range" id="air-size" min="1" max="219" value="112"></label>
+    <label class="field"><span class="label">Transmissions: <output id="air-hops"></output></span><input type="range" id="air-count" min="1" max="8" value="1"></label>
+  </div>
+  <div id="air-bars"></div>
+  <figcaption>Transmissions are the first one and every relay that repeats it. Nobody nearby can send during this time.</figcaption>
+</figure>
+<!-- end -->
+
+<!-- figure 3 -->
+<figure class="panel lab" id="inspector">
+  <h4>Take a packet apart</h4>
+  <div class="row" id="samples"></div>
+  <div class="hex" id="bytes"></div>
+  <p id="judgement" aria-live="polite"></p>
+  <div class="fields" id="fields"></div>
+  <form class="field" id="paste">
+    <label class="label" for="paste-hex">Check a packet from your own program</label>
+    <textarea id="paste-hex" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    <small>Hexadecimal. Spaces and 0x are fine. Nothing you paste leaves this page.</small>
+  </form>
+</figure>
+<!-- end -->
+
+<!-- figure 4 -->
+<figure class="panel" id="timeline">
+  <h4>How often does a radio ask?</h4>
+  <p>Somebody sends a text every minute for ten days. These are all the control packets that causes.</p>
+  <div id="lanes"></div>
+  <ul class="marks"><li class="m-request">Request</li><li class="m-voice">Voice arrives</li><li class="m-unchanged">Unchanged</li><li class="m-unavailable">Unavailable</li><li class="m-deleted">Voice deleted</li></ul>
+  <figcaption>Calculated with the state machine behind this demo, which passes all session scenarios. The time scale is logarithmic.</figcaption>
+</figure>
+<!-- end -->
+
+<!-- figure 6 -->
+<figure class="panel" id="splitter">
+  <h4>Try the splitter</h4>
+  <div class="row" id="split-samples"></div>
+  <label class="field"><span class="label">Text</span><textarea id="split-text" rows="5"></textarea></label>
+  <label class="field"><span class="label">Limit: <output id="split-bytes"></output></span><input type="range" id="split-limit" min="4" max="200" value="200"></label>
+  <ol id="split-result" aria-live="polite"></ol>
+</figure>
+<!-- end -->
+
+<footer class="band">
+  <a href="../">Demo</a>
+  <a href="https://github.com/mdtanrikulu/LoRa-Voice">LoRa-Voice on GitHub</a>
+  <a href="https://github.com/mdtanrikulu/LoRa-Voice/blob/main/core/protocol.md">This text as Markdown</a>
+  <p>The text of the specification is created from <code>core/protocol.md</code> and licensed under Apache-2.0, so anyone can implement it, in open or closed source. The figures are explanations and not part of it. This page makes no connections to other servers and stores nothing. Meshtastic is a registered trademark of Meshtastic LLC; this project is not affiliated with it.</p>
+</footer>
+</body>
+</html>

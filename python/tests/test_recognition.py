@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 from pathlib import Path
 
 import pytest
@@ -32,6 +33,37 @@ def test_unknown_choices_name_the_alternatives() -> None:
     with pytest.raises(LoraVoiceError) as caught:
         find_model("en", "huge")
     assert "small-streaming" in f"{caught.value} {caught.value.hint}"
+
+
+def test_damaged_files_are_downloaded_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Moonshine itself only looks at their size."""
+    import google_crc32c
+    from moonshine_voice import download
+
+    model = find_model("en")
+    directory = model.directory(tmp_path)
+    directory.mkdir(parents=True)
+    good = b"good"
+    checksum = base64.b64encode(google_crc32c.Checksum(good).digest()).decode()
+    monkeypatch.setattr(
+        type(model), "files", lambda self: [
+            {"name": name, "size": 4, "checksum": checksum, "checksum_type": "crc32c"}
+            for name in ("good", "damaged", "missing")
+        ],
+    )  # fmt: skip
+    (directory / "good").write_bytes(good)
+    (directory / "damaged").write_bytes(b"evil")
+
+    def fetch(_model: object, cache_root: Path, on_progress: object) -> None:
+        assert [path.name for path in directory.iterdir()] == ["good"]
+        for name in ("damaged", "missing"):
+            (directory / name).write_bytes(good)
+
+    monkeypatch.setattr(download, "download_model_from_info", fetch)
+    model.download(tmp_path, lambda name, fraction: None)
+    assert model.damaged_files(tmp_path) == []
 
 
 def test_missing_model_is_not_downloaded(tmp_path: Path) -> None:
