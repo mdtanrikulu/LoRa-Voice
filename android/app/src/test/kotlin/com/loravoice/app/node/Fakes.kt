@@ -1,0 +1,141 @@
+package com.loravoice.app.node
+
+import com.loravoice.protocol.ControlPacket
+import com.loravoice.protocol.NodeId
+import com.loravoice.protocol.VoiceModels
+import com.loravoice.protocol.VoiceProfile
+import com.loravoice.radio.Delivery
+import com.loravoice.radio.MeshMessage
+import com.loravoice.radio.MeshRadio
+import com.loravoice.radio.RadioException
+import com.loravoice.radio.RadioState
+import com.loravoice.stt.HeardSpeech
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlin.math.sin
+
+/** A profile that differs for every [seed]. */
+fun testVoice(seed: Int): VoiceProfile =
+    checkNotNull(VoiceProfile.encode(VoiceModels.ZONOS3_MINI, FloatArray(192) { sin(it * 0.1f + seed) }))
+
+/** Radios that hear each other, unless [isLost] says otherwise for a message from one node to another. */
+class FakeMesh(private val airtimeMillis: Long = 1_000) {
+    data class Sent(val from: NodeId, val to: NodeId, val text: String?, val packet: ControlPacket?)
+
+    val radios = mutableListOf<FakeRadio>()
+    val sent = mutableListOf<Sent>()
+    var isLost: (Sent, receiver: NodeId) -> Boolean = { _, _ -> false }
+
+    suspend fun transmit(message: Sent): Boolean {
+        sent += message
+        delay(airtimeMillis)
+        val receivers = radios.filter {
+            it.node != message.from && (message.to == NodeId.BROADCAST || message.to == it.node) &&
+                !isLost(message, it.node)
+        }
+        for (receiver in receivers) {
+            val heard = message.text?.let { MeshMessage.Text(message.from, it, isDirect = false) }
+                ?: MeshMessage.Control(message.from, message.to, checkNotNull(message.packet).toByteArray())
+            receiver.incoming.emit(heard)
+        }
+        return receivers.isNotEmpty()
+    }
+}
+
+class FakeRadio(val node: NodeId, private val mesh: FakeMesh) : MeshRadio {
+    init {
+        mesh.radios += this
+    }
+
+    override val state = MutableStateFlow<RadioState>(RadioState.Connected(node, emptyList()))
+    override val incoming = MutableSharedFlow<MeshMessage>(extraBufferCapacity = 64)
+    override val nodeNames = MutableStateFlow<Map<NodeId, String>>(emptyMap())
+    override var channel = 0
+
+    override fun connect(address: String) = Unit
+
+    override suspend fun disconnect() = Unit
+
+    override suspend fun sendText(text: String): Delivery =
+        send(FakeMesh.Sent(node, NodeId.BROADCAST, text, packet = null))
+
+    override suspend fun sendControl(to: NodeId, payload: ByteArray): Delivery =
+        send(FakeMesh.Sent(node, to, text = null, ControlPacket.parse(payload)))
+
+    private suspend fun send(message: FakeMesh.Sent): Delivery {
+        if (state.value !is RadioState.Connected) throw RadioException("not connected")
+        val wasHeard = mesh.transmit(message)
+        return Delivery { wasHeard }
+    }
+}
+
+/** Hears what the test says. */
+class FakeEar : Ear {
+    private val speech = Channel<HeardSpeech>(Channel.UNLIMITED)
+    var failures = 0
+    var listeners = 0
+
+    fun say(text: String) {
+        speech.trySend(HeardSpeech.Final(text))
+    }
+
+    fun begin(text: String) {
+        speech.trySend(HeardSpeech.Partial(text))
+    }
+
+    override fun listen(onStarted: () -> Unit): Flow<HeardSpeech> = flow {
+        if (failures > 0) {
+            failures--
+            error("no microphone")
+        }
+        listeners++
+        try {
+            onStarted()
+            for (heard in speech) emit(heard)
+        } finally {
+            listeners--
+        }
+    }
+}
+
+/** Takes [millisPerMessage] for a message, or until [release] if that is null. */
+class FakeMouth(private val clock: () -> Long, private val millisPerMessage: Long? = 1_000) : Mouth {
+    data class Spoken(val at: Long, val text: String, val voice: List<Float>)
+
+    val spoken = mutableListOf<Spoken>()
+    var failures = 0
+    var preparationFailures = 0
+
+    /** Another app has the loudspeaker. */
+    var isBlocked = false
+    var attempts = 0
+    var release = CompletableDeferred<Unit>()
+
+    val texts: List<String> get() = spoken.map { it.text }
+
+    override fun prepare(message: String): String? {
+        if (preparationFailures > 0) {
+            preparationFailures--
+            error("no rules for numbers")
+        }
+        return message.takeIf { text -> text.any(Char::isLetterOrDigit) }
+    }
+
+    override suspend fun speak(text: String, voice: FloatArray): Boolean {
+        if (failures > 0) {
+            failures--
+            error("no loudspeaker")
+        }
+        attempts++
+        if (isBlocked) return false
+        spoken += Spoken(clock(), text, voice.toList())
+        if (millisPerMessage != null) delay(millisPerMessage) else release.await()
+        // A call in the middle of it.
+        return !isBlocked
+    }
+}

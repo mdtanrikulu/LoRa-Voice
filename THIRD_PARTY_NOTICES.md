@@ -1,0 +1,22 @@
+# Third-party software and models
+
+LoRa-Voice does not contain the following works. They are downloaded when you build
+or install it, and remain under their own licences. Anyone distributing binaries has
+to include the corresponding licence texts.
+
+| Work | Used for | Licence |
+|---|---|---|
+| [ZONOS3-Mini runtime](https://github.com/Zyphra/ZONOS3-Mini) | speech synthesis engine | MIT; see its `NOTICE` for components |
+| [ZONOS3-Mini weights](https://huggingface.co/Zyphra/ZONOS3-Mini) | voice model | Apache-2.0 |
+| [ggml](https://github.com/ggml-org/ggml) | inference, part of the engine | MIT |
+| [zyphra-textnorm](https://github.com/Zyphra/zyphra-textnorm) | spelling out numbers, Python | MIT, with parts under Apache-2.0 and Unicode-3.0 |
+| [Moonshine](https://github.com/moonshine-ai/moonshine) | speech recognition | MIT, including all streaming models; some older models for languages other than English are non-commercial |
+| [Meshtastic Python](https://github.com/meshtastic/python) | radio access, Python | GPL-3.0-only, so the Python program as a whole can only be distributed under version 3 |
+| [Meshtastic SDK](https://github.com/meshtastic/meshtastic-sdk) | radio access, Android | GPL-3.0-or-later |
+
+`core/models.json` contains one small piece of a third-party work: the neutral voice,
+an embedding of the voice *AmericanFemale* from ZONOS3-Mini, in this project's packet
+format. It is licensed under Apache-2.0.
+
+"Meshtastic" is a registered trademark of Meshtastic LLC. This project is not
+affiliated with or endorsed by Meshtastic, Zyphra or Moonshine AI.

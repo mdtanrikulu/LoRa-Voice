@@ -1,19 +1,86 @@
-# NCLM (Neural Codec Language Model) based voice communication over LoRa
+# LoRa-Voice
 
-This application enables voice communication over the LoRa protocol by converting speech to text using the [Faster-Whisper](https://github.com/SYSTRAN/faster-whisper) STT, transmitting the text data via LoRa, and then reconstructing the voice on the recipient's end with VALL-E X NCLM. It offers a practical solution for clear voice transmission over long distances using LoRa networks.
+**Voice communication over LoRa, powered by a neural codec language model (NCLM)**
 
-## Installation
+Talk over [Meshtastic](https://meshtastic.org) radios, without internet or servers.
 
-To install the dependencies, run:
+Your speech is transcribed on your own device and sent as an ordinary text message.
+The receiver speaks it again, in your voice if you allow that. A voice fits into a
+single packet of 208 bytes, which is sent once and only to those who ask for it.
 
 ```
-pip install -r requirements.txt
+ "The bridge is open."                              "The bridge is open."
+        │                                                    ▲
+   recognition            text, about 70 bytes          synthesis
+    on device   ───────────────── LoRa ───────────────▶  on device
+                                                             ▲
+                  voice profile, 208 bytes, once ────────────┘
 ```
 
-note: under `venv` meshtastic may need extra PATH configuration
+People without LoRa-Voice can take part: they read and write normal Meshtastic
+messages.
 
-## Usage
+> **Status: not yet tested on real hardware.** The protocol is verified by two
+> independent implementations and a third one written from the specification alone,
+> and speech by tests with the real models. Radios, phones, microphones and
+> loudspeakers have not been tried. If you have two radios, the
+> [field test](docs/field-test.md) is the most useful thing you can contribute.
 
-To initiate real-time transcription and translation (soon), execute the `main.py` script with the necessary arguments. For guidance on command usage and argument options, refer to the example provided within the file.
+## Get started
 
-The application provides various customization options for tailoring the transcription process to your preferences. You can select the model, set the target language for translation, choose microphone settings, among other configurations. To explore and adjust these options, review and modify the arguments in the main.py script according to your requirements.
+| You have | Go to |
+|---|---|
+| Linux or macOS | [python/README.md](python/README.md) |
+| An Android phone | [android/README.md](android/README.md) |
+| Another platform, and want to implement the protocol | [core/README.md](core/README.md) |
+
+Both programs need a Meshtastic radio that is already set up, and about 1.5 GB for
+the models, which are downloaded once.
+
+## What it does
+
+- **Offline.** Recognition and synthesis run on the device. Only the model download
+  uses the internet.
+- **Little airtime.** A sentence is usually one packet. Nothing is sent on a timer.
+- **Private by default.** Nobody gets your voice until you allow it, for everyone or
+  for chosen nodes.
+- **Hands-free.** Pause after a sentence to send it. The microphone is ignored while
+  the device speaks, so it does not answer itself.
+- **Specified.** The protocol has a normative specification, byte-exact test vectors
+  and session scenarios that every implementation has to pass.
+
+## What to expect
+
+- Recognition makes mistakes, and they are spoken with full confidence. Do not rely
+  on LoRa-Voice in an emergency.
+- Two devices in one room can hear each other and repeat messages. Use headsets, or let
+  only one of them listen.
+- Tone, laughter and urgency are lost, because only text is sent.
+- A familiar voice is not proof of who is speaking. Read
+  [security and privacy](SECURITY.md) before you share yours.
+- Synthesis needs a recent processor and more than 1 GB of free memory. Weaker
+  devices can still send, and show messages as text.
+
+## Repository
+
+| Directory | Contents |
+|---|---|
+| [`core/`](core/README.md) | protocol specification, test vectors, session scenarios, model registry |
+| [`native/`](native/README.md) | C library for speech synthesis and voice profiles, used by both platforms |
+| [`python/`](python/README.md) | command-line program and library, the reference implementation |
+| [`android/`](android/README.md) | Android app |
+| [`docs/`](docs/architecture.md) | [architecture](docs/architecture.md), [decisions](docs/decisions/README.md), [voice evaluation](docs/evaluation.md), [field test](docs/field-test.md) |
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md). Please report
+security and privacy problems [privately](SECURITY.md#reporting-a-problem).
+
+## Licence
+
+[GPL-3.0-or-later](LICENSE), except `core/`, which is [Apache-2.0](core/LICENSE) so
+that anyone can implement the protocol. Models and libraries have their own licences,
+listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Meshtastic is a registered trademark of Meshtastic LLC. This project is not affiliated
+with it.

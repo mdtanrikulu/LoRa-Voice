@@ -1,3 +1,27 @@
+# OS
 .DS_Store
-models/*/model.bin
+
+# models
 models/voice.wav
+checkpoints/
+
+# python
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.hypothesis/
+
+# android
+android/.gradle/
+android/build/
+android/app/build/
+android/lib/*/build/
+android/local.properties
+*.apk
+*.aab
+android/**/.cxx/
+android/**/.kotlin/
+
+# native dependencies cloned locally, never vendored
+/llama.cpp/

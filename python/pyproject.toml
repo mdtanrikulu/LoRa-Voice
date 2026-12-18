@@ -1,0 +1,85 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lora-voice"
+version = "2.0.0"
+description = "Voice messages over Meshtastic LoRa radios, offline, in the sender's own voice"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+keywords = ["lora", "meshtastic", "mesh", "speech", "text-to-speech", "speech-to-text", "offline"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Communications :: Ham Radio",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+    "Typing :: Typed",
+]
+dependencies = [
+    "google-crc32c>=1.5",
+    "meshtastic>=2.7,<3",
+    "moonshine-voice>=0.1.6,<0.2",
+    "numpy>=1.24",
+    "platformdirs>=4",
+    "pypubsub>=4.0.3",
+    "sounddevice>=0.4.6",
+    "soundfile>=0.12",
+    "tomli>=2; python_version < '3.11'",
+    "zyphra-textnorm>=0.4,<0.5",
+]
+
+[project.optional-dependencies]
+dev = ["hypothesis>=6.100", "mypy>=1.11", "pytest>=8", "ruff>=0.9"]
+
+[project.scripts]
+lora-voice = "lora_voice.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/mdtanrikulu/LoRa-Voice"
+Issues = "https://github.com/mdtanrikulu/LoRa-Voice/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["lora_voice"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["A", "B", "C4", "E", "F", "I", "N", "PIE", "PT", "PTH", "RET", "RUF", "S", "SIM", "T10", "UP", "W"]
+ignore = [
+    "S101",    # assert documents what the type checker cannot know
+    "S310",    # model addresses come from the registry
+    "S311",    # jitter needs no cryptographic randomness
+]
+
+[tool.ruff.lint.per-file-ignores]
+"lora_voice/protocol/splitter.py" = ["RUF001"]
+"tests/*" = ["S", "RUF001"]
+
+[tool.mypy]
+strict = true
+packages = ["lora_voice"]
+python_version = "3.10"
+
+[[tool.mypy.overrides]]
+module = ["google_crc32c.*", "meshtastic.*", "moonshine_voice.*", "pubsub.*", "sounddevice.*", "soundfile.*", "tomli"]
+ignore_missing_imports = true
+follow_imports = "skip"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = ["models: runs the real speech models, skipped if they are not installed"]
