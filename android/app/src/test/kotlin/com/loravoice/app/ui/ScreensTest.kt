@@ -22,6 +22,7 @@ import com.loravoice.app.settings.Settings
 import com.loravoice.app.settings.SharingMode
 import com.loravoice.app.ui.main.MainState
 import com.loravoice.app.ui.main.NodeView
+import com.loravoice.app.ui.main.PeopleScreen
 import com.loravoice.app.ui.main.TalkActions
 import com.loravoice.app.ui.main.TalkScreen
 import com.loravoice.app.ui.settings.SettingsActions
@@ -51,6 +52,7 @@ import com.loravoice.protocol.VoiceModels
 import com.loravoice.protocol.VoiceProfile
 import com.loravoice.radio.NearbyRadio
 import com.loravoice.radio.RadioChannel
+import com.loravoice.radio.RadioNode
 import com.loravoice.radio.RadioProblem
 import com.loravoice.radio.RadioState
 import org.junit.Test
@@ -234,6 +236,59 @@ class ScreensTest {
         talk("problems", talking(sound = SoundState(isBlocked = true, problem = SoundProblem.SPEAKING_FAILED)))
     }
 
+    /** A conversation in which the user talks to one node alone. */
+    private val alone = listOf(
+        ChatMessage(
+            1,
+            imogen,
+            "Ten minutes below the ridge. The path is icy.",
+            null,
+            voice = ChatMessage.SpokenVoice.THEIRS,
+        ),
+        ChatMessage(
+            2,
+            tobias,
+            "Can you bring my gloves? They are in the hut.",
+            null,
+            isDirect = true,
+            voice = ChatMessage.SpokenVoice.NEUTRAL,
+        ),
+        ChatMessage(3, null, "I have them. See you at the bridge.", ChatMessage.DeliveryState.RECEIVED, to = tobias),
+        ChatMessage(4, null, "Is the bridge free of ice?", ChatMessage.DeliveryState.HEARD, to = tobias),
+    )
+
+    /** The other nodes as the radio knows them. The times are seconds since 1970. */
+    private val now = 1_800_000_000_000L
+    private val people = listOf(
+        RadioNode(imogen, "Imogen", lastHeard = now / 1_000 - 40, hops = 0, hasKey = true),
+        RadioNode(tobias, "Tobias", lastHeard = now / 1_000 - 420, hops = 2, hasKey = true),
+        RadioNode(NodeId(0x7C0FFEE1), "Hut relay", lastHeard = now / 1_000 - 9_000, hops = 1, takesMessages = false),
+        RadioNode(NodeId(0x3D9A11B0), null, lastHeard = now / 1_000 - 86_400, hops = 3),
+        RadioNode(NodeId(0x52E4A6C8), "Valley station"),
+    ).associateBy { it.id }
+
+    @Test
+    fun `talking to one node and choosing it can be drawn`() {
+        fun talk(name: String, state: MainState) = draw("talk-$name") { TalkScreen(state, TalkActions()) }
+
+        fun people(name: String, state: MainState) = draw("people-$name") {
+            PeopleScreen(state, now, onChoose = {}, onBack = {})
+        }
+        val everyone = talking().copy(people = people, names = people.names())
+        val one = talking(messages = alone).copy(people = people, names = people.names(), target = tobias)
+        val saying = SoundState(isListening = true, heard = "Is the bridge free of")
+        val licensed = connected.copy(isLicensed = true)
+        talk("alone", one)
+        talk("alone-held", one.copy(node = one.node?.copy(sound = saying, talk = TalkState(isHeld = true))))
+        talk("alone-no-key", one.copy(people = emptyMap()))
+        talk("alone-open", one.copy(node = one.node?.copy(radio = licensed)))
+        people("everyone", everyone)
+        people("one", one)
+        people("open", one.copy(node = one.node?.copy(radio = licensed)))
+        people("nobody", talking().copy(names = emptyMap(), voices = emptyMap()))
+        people("stopped", MainState(savedRadio = radio, people = people, names = people.names()))
+    }
+
     @Test
     fun `the settings can be drawn`() {
         val state = SettingsState(
@@ -261,6 +316,9 @@ class ScreensTest {
         draw("side-radio") { RadioScreen(found, RadioActions(onLeave = {})) }
         draw("side-voice") { VoiceScreen(VoiceState(), SettingsState(), true, false, VoiceActions()) }
         draw("side-talk") { TalkScreen(talking(), TalkActions()) }
+        draw("side-talk-alone") { TalkScreen(talking(messages = alone).copy(target = tobias), TalkActions()) }
+        val known = talking().copy(people = people, names = people.names())
+        draw("side-people") { PeopleScreen(known, now, onChoose = {}, onBack = {}) }
     }
 
     private fun failed(reason: HostState.Failed.Reason) = HostState.Failed(reason)

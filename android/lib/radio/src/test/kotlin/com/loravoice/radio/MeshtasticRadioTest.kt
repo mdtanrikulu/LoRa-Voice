@@ -103,15 +103,22 @@ class MeshtasticRadioTest {
     private fun receiveText(text: String, from: Int = ANN, to: Int = BROADCAST, channel: Int = 0, emoji: Int = 0) =
         receive(PortNum.TEXT_MESSAGE_APP, text.encodeToByteArray(), from, to, channel, emoji = emoji)
 
-    private fun learnNode(node: Int, name: String, hasKey: Boolean) = transport.injectFrame(
+    private fun learnNode(
+        node: Int,
+        name: String,
+        hasKey: Boolean,
+        change: NodeInfo.Builder.(User.Builder) -> Unit = {},
+    ) = transport.injectFrame(
         FromRadio.Builder().also {
             it.node_info = NodeInfo.Builder().also { info ->
                 info.num = node
-                info.user = User.Builder().also { user ->
+                val user = User.Builder().also { user ->
                     user.id = NodeId(node).toString()
                     user.long_name = name
                     if (hasKey) user.public_key = ByteArray(32) { 7 }.toByteString()
-                }.build()
+                }
+                info.change(user)
+                info.user = user.build()
             }.build()
         }.build().toFrame(),
     )
@@ -151,6 +158,17 @@ class MeshtasticRadioTest {
         assertEquals(2, packet.channel)
         assertTrue(packet.want_ack)
         assertEquals("grüß dich".encodeUtf8(), packet.decoded?.payload)
+    }
+
+    @Test
+    fun `text for one node goes to that node alone`() = test {
+        radio.channel = 2
+        radio.sendText("psst", NodeId(ANN))
+        val packet = sentOn(PortNum.TEXT_MESSAGE_APP)
+        assertEquals(ANN, packet.to)
+        assertEquals(2, packet.channel)
+        assertTrue(packet.want_ack)
+        assertEquals("psst".encodeUtf8(), packet.decoded?.payload)
     }
 
     @Test
@@ -204,7 +222,7 @@ class MeshtasticRadioTest {
             val heard = radio.sendText("one")
             val outcome = async { heard.await() }
             transport.injectRoutingAck(sentOn(PortNum.TEXT_MESSAGE_APP).id, fromNode = ANN)
-            assertTrue(outcome.await())
+            assertEquals(Delivery.Outcome.HEARD, outcome.await())
 
             val refused = radio.sendControl(NodeId(ANN), byteArrayOf(1))
             val refusal = async { refused.await() }
@@ -212,7 +230,48 @@ class MeshtasticRadioTest {
                 sentOn(PortNum.PRIVATE_APP).id,
                 Routing.Error.PKI_SEND_FAIL_PUBLIC_KEY,
             )
-            assertFalse(refusal.await())
+            assertEquals(Delivery.Outcome.NO_KEY, refusal.await())
+        }
+    }
+
+    @Test
+    fun `a text for one node tells when that node has it`() = test {
+        coroutineScope {
+            val delivery = radio.sendText("psst", NodeId(ANN))
+            val outcome = async { delivery.await() }
+            transport.injectRoutingAck(sentOn(PortNum.TEXT_MESSAGE_APP).id, fromNode = ANN)
+            assertEquals(Delivery.Outcome.RECEIVED, outcome.await())
+            delivery.awaitReceiver()
+        }
+    }
+
+    @Test
+    fun `a text that another node passed on is heard, and received only when its receiver says so`() = test {
+        coroutineScope {
+            val delivery = radio.sendText("psst", NodeId(ANN))
+            val id = sentOn(PortNum.TEXT_MESSAGE_APP).id
+            val outcome = async { delivery.await() }
+            val received = async { delivery.awaitReceiver() }
+            // The radio heard somebody repeat the message, and says so in its own name.
+            transport.injectRoutingAck(id, fromNode = ME)
+            assertEquals(Delivery.Outcome.HEARD, outcome.await())
+            assertTrue(received.isActive)
+            // Somebody else's word does not count either.
+            transport.injectRoutingAck(id, fromNode = BOB)
+            delay(200)
+            assertTrue(received.isActive)
+            transport.injectRoutingAck(id, fromNode = ANN)
+            received.await()
+        }
+    }
+
+    @Test
+    fun `a text for a node without a known key is refused, which is told apart from silence`() = test {
+        coroutineScope {
+            val delivery = radio.sendText("psst", NodeId(ANN))
+            val outcome = async { delivery.await() }
+            transport.injectRoutingError(sentOn(PortNum.TEXT_MESSAGE_APP).id, Routing.Error.PKI_SEND_FAIL_PUBLIC_KEY)
+            assertEquals(Delivery.Outcome.NO_KEY, outcome.await())
         }
     }
 
@@ -242,7 +301,7 @@ class MeshtasticRadioTest {
         assertContentEquals(byteArrayOf(1), assertIs<MeshMessage.Control>(messages.receive()).payload)
 
         learnNode(ANN, "Ann", hasKey = true)
-        radio.nodeNames.first { it[NodeId(ANN)] == "Ann" }
+        radio.nodes.first { it[NodeId(ANN)]?.name == "Ann" }
         receive(PortNum.PRIVATE_APP, byteArrayOf(2), to = ME)
         receive(PortNum.PRIVATE_APP, byteArrayOf(3), to = ME, isEncryptedForMe = true)
         assertContentEquals(byteArrayOf(3), assertIs<MeshMessage.Control>(messages.receive()).payload)
@@ -262,9 +321,35 @@ class MeshtasticRadioTest {
     }
 
     @Test
-    fun `names of other nodes are known`() = test {
+    fun `other nodes are known as the radio knows them`() = test {
         learnNode(BOB, "Bob", hasKey = false)
-        assertEquals("Bob", radio.nodeNames.first { NodeId(BOB) in it }[NodeId(BOB)])
+        assertEquals(RadioNode(NodeId(BOB), "Bob"), radio.nodes.first { NodeId(BOB) in it }[NodeId(BOB)])
+
+        learnNode(ANN, "Ann", hasKey = true) {
+            last_heard = 1_800_000_000
+            hops_away = 2
+        }
+        val ann = RadioNode(NodeId(ANN), "Ann", lastHeard = 1_800_000_000, hops = 2, hasKey = true)
+        assertEquals(ann, radio.nodes.first { NodeId(ANN) in it }[NodeId(ANN)])
+
+        learnNode(CAROL, " ", hasKey = true) { user -> user.is_unmessagable = true }
+        val carol = RadioNode(NodeId(CAROL), name = null, hasKey = true, takesMessages = false)
+        assertEquals(carol, radio.nodes.first { NodeId(CAROL) in it }[NodeId(CAROL)])
+    }
+
+    @Test
+    fun `this radio and nodes that it ignores are not among the others`() = test {
+        learnNode(ME, "Me", hasKey = true)
+        learnNode(BOB, "Bob", hasKey = true) { is_ignored = true }
+        learnNode(ANN, "Ann", hasKey = true)
+        assertEquals(setOf(NodeId(ANN)), radio.nodes.first { NodeId(ANN) in it }.keys)
+    }
+
+    @Test
+    fun `a licensed radio says that it is one`() = test {
+        assertFalse(assertIs<RadioState.Connected>(radio.state.value).isLicensed)
+        learnNode(ME, "Me", hasKey = false) { user -> user.is_licensed = true }
+        radio.state.first { (it as? RadioState.Connected)?.isLicensed == true }
     }
 
     @Test
@@ -283,6 +368,7 @@ class MeshtasticRadioTest {
         const val ME = 0x0A0A0A0A
         const val ANN = 0x11111111
         const val BOB = 0x22222222
+        const val CAROL = 0x33333333
         const val BROADCAST = -1
 
         /** Two magic bytes and the length come before every message. */

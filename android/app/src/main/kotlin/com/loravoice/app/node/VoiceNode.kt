@@ -9,6 +9,7 @@ import com.loravoice.protocol.ProfileTiming
 import com.loravoice.protocol.Sharing
 import com.loravoice.protocol.TextMessages
 import com.loravoice.protocol.VoiceProfile
+import com.loravoice.radio.Delivery
 import com.loravoice.radio.MeshMessage
 import com.loravoice.radio.MeshRadio
 import com.loravoice.radio.RadioException
@@ -45,6 +46,8 @@ data class ChatMessage(
     val delivery: DeliveryState?,
     /** Somebody sent it to this node alone. */
     val isDirect: Boolean = false,
+    /** The node that the user sent it to alone, or null for a message to everyone and for one of somebody else. */
+    val to: NodeId? = null,
     /** It should have been spoken, but was not and will not be. */
     val isUnspoken: Boolean = false,
     /** The voice it was spoken with, or is being spoken with. Null as long as it has not been spoken. */
@@ -59,11 +62,17 @@ data class ChatMessage(
     enum class DeliveryState {
         SENDING,
 
+        /** The node that it was for confirmed it. Only a message for one node gets this far. */
+        RECEIVED,
+
         /** Another node confirmed or repeated it. */
         HEARD,
 
         /** No other node reported hearing it. */
         NOT_CONFIRMED,
+
+        /** The radio lacks the key of the node that it was for, or that node the key of this radio. */
+        NO_KEY,
 
         /** The radio did not take it. */
         NOT_SENT,
@@ -130,7 +139,10 @@ class VoiceNode(
         val holdUntil: Long?,
     )
 
-    private class Outgoing(val id: Long, val text: String)
+    private class Outgoing(val id: Long, val text: String, val to: NodeId?)
+
+    /** Null stands for everyone, so this cannot be a nullable node. */
+    private class Sentence(val to: NodeId?)
 
     /** Whether the user may speak instead of typing. */
     val canListen: Boolean get() = ear != null
@@ -153,6 +165,11 @@ class VoiceNode(
     /** The voices of other nodes that are known now. They are personal: show them, but do not log or store them. */
     val voices: StateFlow<Map<NodeId, KnownVoice>> = mutableVoices.asStateFlow()
 
+    private val mutableTarget = MutableStateFlow<NodeId?>(null)
+
+    /** The node that the user talks to alone, or null while they talk to everyone on the channel. */
+    val target: StateFlow<NodeId?> = mutableTarget.asStateFlow()
+
     private val paused = MutableStateFlow(false)
 
     private val outgoing = Channel<Outgoing>(Channel.UNLIMITED)
@@ -167,6 +184,9 @@ class VoiceNode(
     private var localNode: NodeId? = null
     private var shared = SharedVoice()
     private var lastHeardAt: Long? = null
+
+    /** Whom the user talked to when they began the sentence that is being recognised. */
+    private var sentenceFor: Sentence? = null
 
     /** When to try again to speak, after the phone did not allow it. */
     private var blockedUntil: Long? = null
@@ -197,13 +217,24 @@ class VoiceNode(
         speechChanged.trySend(Unit)
     }
 
-    /** Sends text to everyone on the channel, in as many messages as it needs. */
-    fun send(text: String) {
+    /**
+     * From now on the user talks to [node] alone, or to everyone on the channel again if it is null. A sentence that
+     * they have begun still goes to whom they began it for.
+     */
+    fun talkTo(node: NodeId?) {
+        if (node != null && (!node.isNode || node == localNode)) return
+        mutableTarget.value = node
+    }
+
+    /** Sends text to whom the user talks to, in as many messages as it needs. */
+    fun send(text: String) = send(text, mutableTarget.value)
+
+    private fun send(text: String, to: NodeId?) {
         // Unpaired surrogates cannot be sent. Encoding replaces them.
         for (message in TextMessages.split(text.encodeToByteArray().decodeToString())) {
             val id = nextId.incrementAndGet()
-            show(ChatMessage(id, from = null, message, ChatMessage.DeliveryState.SENDING))
-            outgoing.trySend(Outgoing(id, message))
+            show(ChatMessage(id, from = null, message, ChatMessage.DeliveryState.SENDING, to = to))
+            outgoing.trySend(Outgoing(id, message, to))
         }
     }
 
@@ -288,14 +319,24 @@ class VoiceNode(
 
     private suspend fun transmit(message: Outgoing, scope: CoroutineScope) {
         val delivery = try {
-            radio.sendText(message.text)
+            radio.sendText(message.text, message.to)
         } catch (_: RadioException) {
             return setDelivery(message.id, ChatMessage.DeliveryState.NOT_SENT)
         }
         scope.launch {
-            val state =
-                if (delivery.await()) ChatMessage.DeliveryState.HEARD else ChatMessage.DeliveryState.NOT_CONFIRMED
+            val state = when (delivery.await()) {
+                Delivery.Outcome.RECEIVED -> ChatMessage.DeliveryState.RECEIVED
+                Delivery.Outcome.HEARD -> ChatMessage.DeliveryState.HEARD
+                Delivery.Outcome.UNCONFIRMED -> ChatMessage.DeliveryState.NOT_CONFIRMED
+                Delivery.Outcome.NO_KEY -> ChatMessage.DeliveryState.NO_KEY
+            }
             setDelivery(message.id, state)
+        }
+        if (message.to == null) return
+        // The word of the receiver can come after the first news, over several radios, or never.
+        scope.launch {
+            withTimeoutOrNull(RECEIVER_WAIT) { delivery.awaitReceiver() } ?: return@launch
+            setDelivery(message.id, ChatMessage.DeliveryState.RECEIVED)
         }
     }
 
@@ -325,6 +366,7 @@ class VoiceNode(
                 mutableSound.update { state -> state.copy(problem = SoundProblem.LISTENING_FAILED) }
             } finally {
                 lastHeardAt = null
+                sentenceFor = null
                 mutableSound.update { state -> state.copy(isListening = false, heard = null) }
             }
             // Another app may have taken the microphone for a moment.
@@ -336,13 +378,17 @@ class VoiceNode(
         when (heard) {
             is HeardSpeech.Partial -> {
                 lastHeardAt = clock()
+                if (sentenceFor == null) sentenceFor = Sentence(mutableTarget.value)
                 mutableSound.update { it.copy(heard = heard.text) }
             }
 
             is HeardSpeech.Final -> {
                 lastHeardAt = null
+                // What was said to one person must not go to everyone because the user turned away at its end.
+                val begun = sentenceFor
+                sentenceFor = null
                 mutableSound.update { it.copy(heard = null) }
-                send(heard.text)
+                send(heard.text, if (begun != null) begun.to else mutableTarget.value)
                 speechChanged.trySend(Unit)
             }
         }
@@ -462,7 +508,10 @@ class VoiceNode(
 
     private fun show(message: ChatMessage) = mutableMessages.update { (it + message).takeLast(MAX_MESSAGES) }
 
-    private fun setDelivery(id: Long, delivery: ChatMessage.DeliveryState) = change(id) { it.copy(delivery = delivery) }
+    /** What the receiver said stands, whatever other nodes report later. */
+    private fun setDelivery(id: Long, delivery: ChatMessage.DeliveryState) = change(id) {
+        if (it.delivery == ChatMessage.DeliveryState.RECEIVED) it else it.copy(delivery = delivery)
+    }
 
     private fun change(id: Long, change: (ChatMessage) -> ChatMessage) =
         mutableMessages.update { all -> all.map { if (it.id == id) change(it) else it } }
@@ -480,6 +529,9 @@ class VoiceNode(
 
         /** Messages older than this are not spoken any more if somebody else has the loudspeaker. */
         const val MAX_DELAY = 300_000L
+
+        /** How long to wait for the receiver of a message to confirm it, after which nothing is expected any more. */
+        const val RECEIVER_WAIT = 300_000L
         const val USER_PAUSE = 2_000L
     }
 }

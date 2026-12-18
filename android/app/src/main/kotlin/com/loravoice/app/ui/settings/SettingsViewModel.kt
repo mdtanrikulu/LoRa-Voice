@@ -7,6 +7,7 @@ import com.loravoice.app.node.HostState
 import com.loravoice.app.settings.Settings
 import com.loravoice.app.settings.SharingMode
 import com.loravoice.app.ui.asStateOf
+import com.loravoice.app.ui.names
 import com.loravoice.protocol.DisplayText
 import com.loravoice.protocol.NodeId
 import com.loravoice.radio.RadioChannel
@@ -35,7 +36,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     private val mesh: Flow<Mesh> = container.host.state.flatMapLatest { host ->
         if (host is HostState.Running) {
-            combine(host.radio.state, host.radio.nodeNames) { state, names -> Mesh(state, names, isRunning = true) }
+            combine(host.radio.state, host.radio.nodes) { state, nodes -> Mesh(state, nodes.names(), isRunning = true) }
         } else {
             flowOf(Mesh(RadioState.Disconnected, emptyMap(), isRunning = host == HostState.Starting))
         }

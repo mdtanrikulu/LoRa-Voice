@@ -4,6 +4,7 @@ import com.loravoice.protocol.NodeId
 import com.loravoice.radio.Delivery
 import com.loravoice.radio.MeshMessage
 import com.loravoice.radio.MeshRadio
+import com.loravoice.radio.RadioNode
 import com.loravoice.radio.RadioProblem
 import com.loravoice.radio.RadioState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -27,7 +28,7 @@ class RadioTrialTest {
 
         override val state = MutableStateFlow<RadioState>(RadioState.Disconnected)
         override val incoming = MutableSharedFlow<MeshMessage>()
-        override val nodeNames = MutableStateFlow<Map<NodeId, String>>(emptyMap())
+        override val nodes = MutableStateFlow<Map<NodeId, RadioNode>>(emptyMap())
         override var channel = 0
 
         override fun connect(address: String) {
@@ -40,7 +41,7 @@ class RadioTrialTest {
             state.value = RadioState.Disconnected
         }
 
-        override suspend fun sendText(text: String): Delivery = error("a trial sends nothing")
+        override suspend fun sendText(text: String, to: NodeId?): Delivery = error("a trial sends nothing")
 
         override suspend fun sendControl(to: NodeId, payload: ByteArray): Delivery = error("a trial sends nothing")
     }
