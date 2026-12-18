@@ -1,38 +1,33 @@
 package com.loravoice.app.ui
 
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.loravoice.app.R
 import com.loravoice.app.service.Permissions
 
-/** A permission as the user sees it. Android may call it by several names. */
+/**
+ * A permission as the user sees it. Android may call it by several names. The app asks for each where it is needed:
+ * for Bluetooth when it looks for a radio, for the microphone when the user wants to record or to talk.
+ */
 enum class PermissionGroup(
     @StringRes val title: Int,
     @StringRes val reason: Int,
@@ -52,11 +47,6 @@ enum class PermissionGroup(
         Permissions.BLUETOOTH,
     ),
     MICROPHONE(R.string.permission_microphone, R.string.permission_microphone_why, Permissions.MICROPHONE),
-    NOTIFICATIONS(
-        R.string.permission_notifications,
-        R.string.permission_notifications_why,
-        Permissions.NOTIFICATIONS,
-    ),
 }
 
 /** Whether a permission is granted, as it changes: the user can also do that in the Android settings. */
@@ -68,31 +58,35 @@ fun isGranted(group: PermissionGroup): Boolean {
     return remember(resumed) { Permissions.areGranted(context, group.names) }
 }
 
-/** Explains a permission and asks for it. */
+/** Opens the page of this app in the Android settings, where a permission that was refused can be granted. */
+fun openAppSettings(context: Context) {
+    val details = Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+    context.startActivity(Intent(details, Uri.fromParts("package", context.packageName, null)))
+}
+
+/** Whether Bluetooth is switched on, as it changes. A phone that does not tell is taken to have it on. */
 @Composable
-fun PermissionCard(group: PermissionGroup) {
-    if (group.names.isEmpty()) return
+fun isBluetoothOn(): Boolean {
     val context = LocalContext.current
-    var wasRefused by rememberSaveable { mutableStateOf(false) }
-    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
-        wasRefused = results.isNotEmpty() && !results.values.all { it }
-    }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(group.title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(group.reason))
-            if (isGranted(group)) {
-                StatusText(stringResource(R.string.permission_granted))
-            } else {
-                Button({ request.launch(group.names.toTypedArray()) }) { Text(stringResource(R.string.action_allow)) }
-                if (wasRefused) {
-                    Text(stringResource(R.string.permission_in_settings))
-                    TextButton({
-                        val details = Settings.ACTION_APPLICATION_DETAILS_SETTINGS
-                        context.startActivity(Intent(details, Uri.fromParts("package", context.packageName, null)))
-                    }) { Text(stringResource(R.string.permission_open_settings)) }
-                }
-            }
+    val adapter = remember(context) { context.getSystemService(BluetoothManager::class.java)?.adapter }
+    val read = {
+        try {
+            adapter?.isEnabled != false
+        } catch (_: SecurityException) {
+            true
         }
     }
+    var isOn by remember { mutableStateOf(read()) }
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                isOn = read()
+            }
+        }
+        val changes = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)
+        ContextCompat.registerReceiver(context, receiver, changes, ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { isOn = read() }
+    return isOn
 }

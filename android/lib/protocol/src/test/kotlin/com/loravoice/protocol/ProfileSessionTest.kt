@@ -35,6 +35,19 @@ class ProfileSessionTest {
     }
 
     @Test
+    fun `showing a voice is not speaking with it`() {
+        val session = ProfileSession(me, VoiceModels.ZONOS3_MINI, maxProfiles = 2)
+        session.learn(NodeId(10), profile(0.1f), 0)
+        session.learn(NodeId(11), profile(0.2f), 10)
+        assertEquals(profile(0.1f), session.knownVoiceOf(NodeId(10), 15))
+        assertNull(session.knownVoiceOf(NodeId(99), 15))
+        session.learn(NodeId(12), profile(0.3f), 20)
+        // The voice of node 10 was only looked at since, so it is still the one to go.
+        assertNull(session.knownVoiceOf(NodeId(10), 30))
+        assertNotNull(session.knownVoiceOf(NodeId(11), 30))
+    }
+
+    @Test
     fun `invented nodes neither grow memory nor push out voices`() {
         val session = ProfileSession(me, VoiceModels.ZONOS3_MINI, maxProfiles = 1, maxNodes = 4)
         session.learn(NodeId(10), profile(0.1f), 0)

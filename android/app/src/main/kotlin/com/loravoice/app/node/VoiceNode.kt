@@ -25,9 +25,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -48,7 +47,15 @@ data class ChatMessage(
     val isDirect: Boolean = false,
     /** It should have been spoken, but was not and will not be. */
     val isUnspoken: Boolean = false,
+    /** The voice it was spoken with, or is being spoken with. Null as long as it has not been spoken. */
+    val voice: SpokenVoice? = null,
 ) {
+    enum class SpokenVoice {
+        /** The voice that the sender shared. That anybody can send any voice, the specification says in section 7. */
+        THEIRS,
+        NEUTRAL,
+    }
+
     enum class DeliveryState {
         SENDING,
 
@@ -71,12 +78,31 @@ data class SoundState(
     val heard: String? = null,
     /** The sender whose message is being spoken. */
     val speakingFor: NodeId? = null,
+    /** The id of that message. */
+    val speaking: Long? = null,
     /** Messages wait because another app, or a call, needs the loudspeaker. */
     val isBlocked: Boolean = false,
     val problem: SoundProblem? = null,
 )
 
 enum class SoundProblem { HEARING_MODEL_MISSING, LISTENING_FAILED, SPEAKING_FAILED }
+
+/** How the user talks. The microphone is in use while one of the two is true, and off otherwise. */
+data class TalkState(
+    /** The talk button is held down. */
+    val isHeld: Boolean = false,
+    /** The microphone stays on without the button. */
+    val isHandsFree: Boolean = false,
+) {
+    val wantsMicrophone: Boolean get() = isHeld || isHandsFree
+}
+
+/** The voice of another node, for as long as this node keeps it. */
+data class KnownVoice(
+    val profile: VoiceProfile,
+    /** The id of the newest message when the voice arrived, which tells where in the conversation that was. */
+    val since: Long,
+)
 
 /**
  * A LoRa-Voice node: sends what the user says, and speaks what others send in their voices.
@@ -117,14 +143,20 @@ class VoiceNode(
     private val mutableSound = MutableStateFlow(SoundState())
     val sound: StateFlow<SoundState> = mutableSound.asStateFlow()
 
-    private val mutableMuted = MutableStateFlow(false)
+    private val mutableTalk = MutableStateFlow(TalkState())
 
-    /** Whether the user switched the microphone off. */
-    val muted: StateFlow<Boolean> = mutableMuted.asStateFlow()
+    /** Whether the user wants the microphone. It is off until they ask for it. */
+    val talk: StateFlow<TalkState> = mutableTalk.asStateFlow()
+
+    private val mutableVoices = MutableStateFlow<Map<NodeId, KnownVoice>>(emptyMap())
+
+    /** The voices of other nodes that are known now. They are personal: show them, but do not log or store them. */
+    val voices: StateFlow<Map<NodeId, KnownVoice>> = mutableVoices.asStateFlow()
 
     private val paused = MutableStateFlow(false)
 
     private val outgoing = Channel<Outgoing>(Channel.UNLIMITED)
+    private val replays = Channel<Long>(Channel.UNLIMITED)
     private val toSpeak = ArrayDeque<Pending>()
     private val speechChanged = Channel<Unit>(Channel.CONFLATED)
     private val knownSenders = mutableSetOf<NodeId>()
@@ -140,8 +172,23 @@ class VoiceNode(
     private var blockedUntil: Long? = null
     private val nextId = AtomicLong()
 
-    fun setMuted(muted: Boolean) {
-        mutableMuted.value = muted
+    /**
+     * The user holds the talk button down, or lets it go. Holding it cuts off a message that is being spoken, since
+     * the phone cannot listen while it speaks. Letting it go sends what was said.
+     */
+    fun setTalking(isHeld: Boolean) {
+        mutableTalk.update { it.copy(isHeld = isHeld) }
+        speechChanged.trySend(Unit)
+    }
+
+    /** Keeps the microphone on without the button, or ends that. */
+    fun setHandsFree(isHandsFree: Boolean) {
+        mutableTalk.update { it.copy(isHandsFree = isHandsFree) }
+    }
+
+    /** Speaks a message of somebody else once more, before the ones that wait. */
+    fun speakAgain(id: Long) {
+        replays.trySend(id)
     }
 
     /** Neither listens nor starts to speak while paused, so that the user can record something else. */
@@ -175,8 +222,11 @@ class VoiceNode(
             }
         }
         launch { for (message in outgoing) transmit(message, this@coroutineScope) }
-        if (ear != null) launch { listenWhenAllowed(ear) }
-        if (mouth != null) launch { speakInTurn(mouth) }
+        if (ear != null) launch { listenWhenWanted(ear) }
+        if (mouth != null) {
+            launch { for (id in replays) queueAgain(id) }
+            launch { speakInTurn(mouth) }
+        }
     }
 
     private fun startSession(state: RadioState) {
@@ -185,6 +235,7 @@ class VoiceNode(
         localNode = node
         scheduled.values.forEach(Job::cancel)
         scheduled.clear()
+        mutableVoices.value = emptyMap()
         session = ProfileSession(node, neutralVoice.modelId, shared.profile, shared.sharing)
     }
 
@@ -198,6 +249,7 @@ class VoiceNode(
                 val reaction = session.onPacket(message.from, message.to, message.payload, now)
                 reaction.cancelRequestTo?.let { scheduled.remove(it)?.cancel() }
                 reaction.send?.let { sendAtItsTime(it, scope) }
+                showVoices(session, message.from, now)
                 speechChanged.trySend(Unit)
             }
 
@@ -247,26 +299,36 @@ class VoiceNode(
         }
     }
 
-    private suspend fun listenWhenAllowed(ear: Ear) {
-        combine(mutableMuted, paused) { muted, paused -> !muted && !paused }.distinctUntilChanged().collectLatest {
-            if (!it) return@collectLatest
-            while (true) {
-                try {
-                    val onStarted = { mutableSound.update { state -> state.copy(isListening = true, problem = null) } }
-                    ear.listen(onStarted).collect(::onHeard)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: HearingModelMissingException) {
-                    mutableSound.update { state -> state.copy(problem = SoundProblem.HEARING_MODEL_MISSING) }
-                } catch (_: Exception) {
-                    mutableSound.update { state -> state.copy(problem = SoundProblem.LISTENING_FAILED) }
-                } finally {
-                    lastHeardAt = null
-                    mutableSound.update { state -> state.copy(isListening = false, heard = null) }
-                }
-                // Another app may have taken the microphone for a moment.
-                delay(RETRY_LISTENING)
+    /** Brings [voices] up to date after a packet of [from], which may have brought a voice or pushed one out. */
+    private fun showVoices(session: ProfileSession, from: NodeId, now: Long) = mutableVoices.update { known ->
+        (known.keys + from).mapNotNull { node ->
+            val profile = session.knownVoiceOf(node, now) ?: return@mapNotNull null
+            node to (known[node]?.takeIf { it.profile == profile } ?: KnownVoice(profile, since = nextId.get()))
+        }.toMap()
+    }
+
+    private suspend fun listenWhenWanted(ear: Ear) {
+        val wanted = combine(mutableTalk, paused) { talk, isPaused -> talk.wantsMicrophone && !isPaused }
+        val onMicrophone = { isOn: Boolean ->
+            mutableSound.update {
+                if (isOn) it.copy(isListening = true, problem = null) else it.copy(isListening = false)
             }
+        }
+        while (true) {
+            try {
+                ear.listen(wanted, onMicrophone).collect(::onHeard)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: HearingModelMissingException) {
+                mutableSound.update { state -> state.copy(problem = SoundProblem.HEARING_MODEL_MISSING) }
+            } catch (_: Exception) {
+                mutableSound.update { state -> state.copy(problem = SoundProblem.LISTENING_FAILED) }
+            } finally {
+                lastHeardAt = null
+                mutableSound.update { state -> state.copy(isListening = false, heard = null) }
+            }
+            // Another app may have taken the microphone for a moment.
+            delay(RETRY_LISTENING)
         }
     }
 
@@ -289,29 +351,58 @@ class VoiceNode(
     private suspend fun speakInTurn(mouth: Mouth) {
         while (true) {
             val wait = timeUntilUserIsDone() ?: timeUntilNextAttempt()
-            val next = if (wait == null && !paused.value) takeNext() else null
+            val isFree = wait == null && !paused.value && !mutableTalk.value.isHeld
+            val next = if (isFree) takeNext() else null
             if (next == null) {
                 withTimeoutOrNull(wait ?: timeUntilHoldEnds() ?: Long.MAX_VALUE) { speechChanged.receive() }
                 continue
             }
             try {
-                speak(next, mouth)
+                untilUserTalks { speak(next, mouth) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 giveUp(next)
                 mutableSound.update { it.copy(problem = SoundProblem.SPEAKING_FAILED) }
             } finally {
-                mutableSound.update { it.copy(speakingFor = null) }
+                mutableSound.update { it.copy(speakingFor = null, speaking = null) }
             }
         }
     }
 
+    /**
+     * Runs [speech] until it ends or the user holds the talk button. What was cut off is not spoken again by itself:
+     * its text is on the screen, and the user decided to talk over it.
+     */
+    private suspend fun untilUserTalks(speech: suspend () -> Unit) = coroutineScope {
+        val speaking = launch { speech() }
+        val watcher = launch {
+            mutableTalk.first { it.isHeld }
+            speaking.cancel()
+        }
+        speaking.join()
+        watcher.cancel()
+    }
+
+    private fun queueAgain(id: Long) {
+        val message = mutableMessages.value.find { it.id == id } ?: return
+        val from = message.from ?: return
+        if (mutableSound.value.speaking == id || toSpeak.any { it.id == id }) return
+        toSpeak.addFirst(Pending(id, from, message.text, clock(), holdUntil = null))
+        change(id) { it.copy(isUnspoken = false) }
+        speechChanged.trySend(Unit)
+    }
+
     private suspend fun speak(message: Pending, mouth: Mouth) {
         val text = mouth.prepare(message.text) ?: return
-        val voice = session?.voiceOf(message.from, clock()) ?: neutralVoice
-        mutableSound.update { it.copy(speakingFor = message.from) }
-        if (mouth.speak(text, voice.embedding())) {
+        val theirs = session?.voiceOf(message.from, clock())
+        // The session forgets voices that were not confirmed for long, and this is where it shows.
+        if (theirs == null) mutableVoices.update { it - message.from }
+        change(message.id) {
+            it.copy(voice = if (theirs != null) ChatMessage.SpokenVoice.THEIRS else ChatMessage.SpokenVoice.NEUTRAL)
+        }
+        mutableSound.update { it.copy(speakingFor = message.from, speaking = message.id) }
+        if (mouth.speak(text, (theirs ?: neutralVoice).embedding())) {
             blockedUntil = null
             mutableSound.update {
                 it.copy(
@@ -337,8 +428,7 @@ class VoiceNode(
         mutableSound.update { it.copy(isBlocked = toSpeak.isNotEmpty()) }
     }
 
-    private fun giveUp(message: Pending) =
-        mutableMessages.update { all -> all.map { if (it.id == message.id) it.copy(isUnspoken = true) else it } }
+    private fun giveUp(message: Pending) = change(message.id) { it.copy(isUnspoken = true) }
 
     private fun timeUntilNextAttempt(): Long? = blockedUntil?.let { it - clock() }?.takeIf { it > 0 }
 
@@ -365,15 +455,17 @@ class VoiceNode(
 
     /**
      * Speaking would cut the user off, since it switches the microphone off. Waits for a pause then, but not longer
-     * than it takes to notice that nothing is being said.
+     * than it takes to notice that nothing is being said. While the talk button is held nothing is spoken at all.
      */
     private fun timeUntilUserIsDone(): Long? =
         lastHeardAt?.let { it + USER_PAUSE - clock() }?.takeIf { it > 0 }
 
     private fun show(message: ChatMessage) = mutableMessages.update { (it + message).takeLast(MAX_MESSAGES) }
 
-    private fun setDelivery(id: Long, delivery: ChatMessage.DeliveryState) =
-        mutableMessages.update { all -> all.map { if (it.id == id) it.copy(delivery = delivery) else it } }
+    private fun setDelivery(id: Long, delivery: ChatMessage.DeliveryState) = change(id) { it.copy(delivery = delivery) }
+
+    private fun change(id: Long, change: (ChatMessage) -> ChatMessage) =
+        mutableMessages.update { all -> all.map { if (it.id == id) change(it) else it } }
 
     companion object {
         /** The longest that the specification allows to wait for a voice (section 4.4), in milliseconds. */

@@ -144,6 +144,14 @@ public class ProfileSession(
         return peer.currentProfile(nowMillis)?.also { peer.lastSpoken = ++spoken }
     }
 
+    /**
+     * The voice of [node] if one is known, for showing it. Unlike [voiceOf] this is not a use of the voice, and it
+     * changes nothing about which nodes and voices are forgotten first.
+     */
+    public fun knownVoiceOf(node: NodeId, nowMillis: Long): VoiceProfile? =
+        // Looking a node up by its key would count as hearing from it.
+        peers.entries.firstOrNull { it.key == node }?.value?.currentProfile(nowMillis)
+
     /** Whether a request to [node] is outstanding and no voice of it is known, so that one may arrive soon. */
     public fun isExpectingVoiceOf(node: NodeId, nowMillis: Long): Boolean {
         val peer = peers[node] ?: return false

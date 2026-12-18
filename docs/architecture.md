@@ -35,7 +35,8 @@ test fails when the two differ.
 ```
  SENDER                                            RECEIVER
  microphone                                        radio
-   │  dropped while the loudspeaker plays            │  port 1, own channel only
+   │  on while the user asks for it                  │  port 1, own channel only
+   │  dropped while the loudspeaker plays            │
    ▼                                                 ▼
  recogniser (Moonshine)                            session ──▶ maybe ask for the voice
    │  one text per finished sentence                 │
@@ -75,6 +76,10 @@ drops rather than growing without limit.
 **Half duplex.** A gate between microphone and recogniser closes while speech plays and
 for 300 ms afterwards. Without it a device would transcribe its own loudspeaker and
 send it. It does not help against a second device in the same room: that needs headsets.
+
+**The microphone is on only when asked.** The Android app opens it while the talk button
+is held or locked ([decision 9](decisions/0009-hold-to-talk.md)). The command-line app
+listens from start to stop, which is what starting it means.
 
 **Network only during setup.** Model files are pinned by size and SHA-256 in
 `core/models.json` and fetched by an explicit step.

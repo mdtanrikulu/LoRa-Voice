@@ -27,7 +27,16 @@ sealed interface RecordingState {
         @StringRes val problem: Int? = null,
     ) : RecordingState
 
-    data class Recording(val progress: VoiceRecorder.Progress) : RecordingState
+    /**
+     * @property levels how loud it was, from 0 to 1, one value for each report of the recorder. Only the newest
+     *   [RING_SIZE] are kept, each at its place in a ring, so that a picture of them can go round like a clock.
+     */
+    data class Recording(val progress: VoiceRecorder.Progress, val levels: List<Float> = emptyList()) : RecordingState {
+        companion object {
+            /** As many reports as the shortest recording has. */
+            const val RING_SIZE = VoiceRecorder.MIN_SECONDS * VoiceRecorder.CHUNKS_PER_SECOND
+        }
+    }
 
     /** The recording is being turned into a profile. */
     data object Computing : RecordingState
@@ -35,16 +44,35 @@ sealed interface RecordingState {
 
 enum class VoiceAvailability { READY, MODEL_MISSING, UNSUPPORTED }
 
+/** Whether the user is hearing a sentence in their voice. */
+sealed interface SampleState {
+    /** @property problem why the last attempt gave no sound, as a string resource. */
+    data class Idle(
+        @StringRes val problem: Int? = null,
+    ) : SampleState
+
+    /** The model is being loaded, or the first sound is being made. */
+    data object Preparing : SampleState
+
+    data object Speaking : SampleState
+}
+
 data class VoiceState(
-    val hasVoice: Boolean = false,
+    /** The user's voice. It is personal: show it, but do not log it. */
+    val profile: VoiceProfile? = null,
     val availability: VoiceAvailability = VoiceAvailability.READY,
     val recording: RecordingState = RecordingState.Idle(),
-)
+    val sample: SampleState = SampleState.Idle(),
+) {
+    val hasVoice: Boolean get() = profile != null
+}
 
 /** Records the user and makes a voice profile of it. The recording exists only in memory and only until then. */
 class VoiceViewModel(private val container: AppContainer) : ViewModel() {
     private val recording = MutableStateFlow<RecordingState>(RecordingState.Idle())
+    private val sample = MutableStateFlow<SampleState>(SampleState.Idle())
     private var job: Job? = null
+    private var sampleJob: Job? = null
 
     @Volatile
     private var isFinished = false
@@ -60,14 +88,14 @@ class VoiceViewModel(private val container: AppContainer) : ViewModel() {
     }.flowOn(Dispatchers.IO)
 
     val state: StateFlow<VoiceState> =
-        combine(container.ownVoice.profile, availability, recording) { profile, availability, recording ->
-            VoiceState(profile != null, availability, recording)
-        }.asStateOf(this, VoiceState())
+        combine(container.ownVoice.profile, availability, recording, sample, ::VoiceState)
+            .asStateOf(this, VoiceState(container.ownVoice.profile.value))
 
     /** Call only after the user has agreed. */
     fun record() {
         if (job?.isActive == true) return
         isFinished = false
+        stopSample()
         job = viewModelScope.launch {
             var problem: Int? = null
             recording.value = RecordingState.Recording(VoiceRecorder.Progress(0, 0f))
@@ -83,8 +111,13 @@ class VoiceViewModel(private val container: AppContainer) : ViewModel() {
 
     /** Returns what went wrong, or null. */
     private suspend fun recordProfile(): Int? {
+        val levels = FloatArray(RecordingState.Recording.RING_SIZE)
+        var reports = 0
         val samples = try {
-            container.recorder.record({ isFinished }) { recording.value = RecordingState.Recording(it) }
+            container.recorder.record({ isFinished }) { progress ->
+                levels[reports++ % levels.size] = progress.level
+                recording.value = RecordingState.Recording(progress, levels.take(minOf(reports, levels.size)))
+            }
         } catch (_: IOException) {
             return R.string.voice_error_microphone
         }
@@ -117,7 +150,35 @@ class VoiceViewModel(private val container: AppContainer) : ViewModel() {
         if (recording.value is RecordingState.Recording) job?.cancel()
     }
 
+    /**
+     * Speaks [text] in the user's voice, or stops doing so. The first time takes several seconds if no node is
+     * running, since the model has to be loaded.
+     */
+    fun toggleSample(text: String) {
+        if (sampleJob?.isActive == true) return stopSample()
+        val profile = container.ownVoice.profile.value ?: return
+        sampleJob = viewModelScope.launch {
+            var problem: Int? = null
+            sample.value = SampleState.Preparing
+            try {
+                val wasHeard = container.host.speakSample(text, profile.embedding()) {
+                    sample.value = SampleState.Speaking
+                }
+                if (!wasHeard) problem = R.string.voice_sample_blocked
+            } catch (_: SpeechEngineException) {
+                problem = R.string.voice_sample_failed
+            } finally {
+                sample.value = SampleState.Idle(problem)
+            }
+        }
+    }
+
+    fun stopSample() {
+        sampleJob?.cancel()
+    }
+
     fun delete() {
+        stopSample()
         viewModelScope.launch {
             val problem = try {
                 container.ownVoice.delete()

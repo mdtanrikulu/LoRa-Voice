@@ -16,7 +16,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.sin
 
 /** A profile that differs for every [seed]. */
@@ -74,12 +76,14 @@ class FakeRadio(val node: NodeId, private val mesh: FakeMesh) : MeshRadio {
     }
 }
 
-/** Hears what the test says. */
+/** Hears what the test says while the microphone is on. What is said before waits for it, to keep tests simple. */
 class FakeEar : Ear {
     private val speech = Channel<HeardSpeech>(Channel.UNLIMITED)
     var failures = 0
     var isModelMissing = false
-    var listeners = 0
+
+    /** How many microphones are on. More than one would be a mistake. */
+    var microphones = 0
 
     fun say(text: String) {
         speech.trySend(HeardSpeech.Final(text))
@@ -89,20 +93,31 @@ class FakeEar : Ear {
         speech.trySend(HeardSpeech.Partial(text))
     }
 
-    override fun listen(onStarted: () -> Unit): Flow<HeardSpeech> = flow {
-        if (failures > 0) {
-            failures--
-            error("no microphone")
+    override fun listen(wanted: Flow<Boolean>, onMicrophone: (isOn: Boolean) -> Unit): Flow<HeardSpeech> =
+        channelFlow {
+            if (failures > 0) {
+                failures--
+                error("no microphone")
+            }
+            if (isModelMissing) throw HearingModelMissingException()
+            wanted.distinctUntilChanged().collectLatest { isWanted ->
+                if (!isWanted) return@collectLatest
+                var guess: String? = null
+                microphones++
+                onMicrophone(true)
+                try {
+                    for (heard in speech) {
+                        guess = (heard as? HeardSpeech.Partial)?.text
+                        send(heard)
+                    }
+                } finally {
+                    microphones--
+                    onMicrophone(false)
+                    // As the real one does: what was begun is completed when the microphone goes off.
+                    guess?.let { trySend(HeardSpeech.Final(it)) }
+                }
+            }
         }
-        if (isModelMissing) throw HearingModelMissingException()
-        listeners++
-        try {
-            onStarted()
-            for (heard in speech) emit(heard)
-        } finally {
-            listeners--
-        }
-    }
 }
 
 /** Takes [millisPerMessage] for a message, or until [release] if that is null. */
