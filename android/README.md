@@ -67,6 +67,13 @@ All versions are in [`gradle/libs.versions.toml`](gradle/libs.versions.toml).
 Messages of others are spoken as they arrive. Holding the button cuts a message off,
 and *Again* speaks it once more. *Stop* is in the settings and in the notification.
 
+What you say goes to everyone on the channel. To talk to one radio alone, press the
+people button at the top and choose it from the radios that yours has heard, or press
+a sender in the conversation, or *Reply* under a message that came to you alone. A bar
+above the talk button says whom you talk to, and *Everyone* on it brings you back. Your
+radio encrypts such messages for that radio. The other side needs no LoRa-Voice for
+this either: it is an ordinary direct message of Meshtastic.
+
 Others need no LoRa-Voice to take part: they see your messages as text in any
 Meshtastic app, and you hear theirs.
 
@@ -122,6 +129,14 @@ Decisions worth knowing:
 - **A radio is tried before it is kept.** `RadioTrial` connects once in the setup and
   lets go again. That is when Android asks for the PIN, with the user looking at the
   screen that explains it. The node connects by itself later.
+- **One conversation, also for words to one node.** Messages for everyone and messages
+  for one node are in the same list, because all of them are spoken through the same
+  loudspeaker, and a list that hides what was just heard would confuse. Those for one
+  node carry the colour of that node. A sentence goes to whom it was begun for, even if
+  the user turns to everyone before it ends. A new node starts with everyone.
+- **Who confirmed.** A message for one node is *received* only when that node itself
+  confirmed it. The Meshtastic SDK counts a message as delivered as soon as any node
+  passed it on, so `MeshtasticRadio` reads who confirmed from the SDK's routing reports.
 - **The look of the website.** The app does not take its colours from the wallpaper.
   It has its own for day and night. The picture of a voice draws one stroke for each of
   its 192 values. It is personal like the profile: shown, never logged.
@@ -173,8 +188,14 @@ Decisions worth knowing:
   withdraw it. See section 7 of the [protocol](../core/protocol.md).
 - Messages and the voices of others are kept in memory only.
 - Release builds log neither messages nor profiles.
-- Anyone with the channel key can read your messages and can send some in your name.
-  A familiar voice is no proof of who is speaking.
+- Anyone with the channel key can read your messages to everyone and can send some in
+  your name. A familiar voice is no proof of who is speaking.
+- A message to one radio is encrypted by your radio with the public key of that radio,
+  if it knows that key. If it does not, the message is not sent, and the app says so. A
+  radio that runs as a licensed amateur station encrypts nothing: the app says before
+  you talk that everyone on the channel can read such a message.
+- The app shows the names of other radios and when yours heard them. It does not read
+  where they are.
 
 ## Testing
 
@@ -187,7 +208,7 @@ the real Meshtastic SDK against its simulated radio. `app` runs whole nodes over
 simulated mesh that loses packets.
 
 `ScreensTest` draws every screen in every state, by day and by night, with made-up
-content, and writes the pictures to `app/build/screens/`. Four screens are also drawn
+content, and writes the pictures to `app/build/screens/`. Some screens are also drawn
 for a phone on its side, where the setup scrolls as a whole and the welcome has no
 picture. It fails when a screen cannot be drawn. Whether a screen looks right is for
 people to judge: look at the pictures after changing one.
@@ -223,6 +244,14 @@ keeps trying. Check that it is on, near, and not connected to another phone.
 **"Not sent" and "Not confirmed".** *Not sent* means that the radio did not take the
 message, mostly because it is not connected. *Not confirmed* means that it was sent, but
 no other node reported hearing it.
+
+**"Heard by another node" under a message to one radio.** Another radio passed the
+message on, but the one it was for has not confirmed it. It turns into *received* if
+that radio confirms within five minutes.
+
+**"Your radio does not know the key of that radio yet."** Radios learn each other's
+public keys from their announcements, which can take a while after they first meet.
+Until then nothing can be sent to that radio alone.
 
 **The radio does not answer.** Check the PIN, and that the firmware of the radio is
 current. If Android remembers a wrong PIN, remove the radio in the Bluetooth settings of

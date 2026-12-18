@@ -67,3 +67,20 @@ never met.
 | 31 | Switch TalkBack on. Move to the talk button and double-tap it. | TalkBack reads what the button does. The double tap locks the microphone on, and the next one switches it off. |
 | 32 | Set the font size of Android to its largest, turn the phone on its side, and go through all screens. Repeat in the dark theme. | Nothing is cut off or unreachable. Texts can be read against their background. |
 | 33 | Press *Stop* in the settings, and in the notification. | The node stops, the notification goes, and the button offers to start again. |
+
+## Android: talking to one radio
+
+Needs a third radio C on the same channel, with any Meshtastic app. A is the phone with
+LoRa-Voice.
+
+| # | Do | Expect |
+|---|---|---|
+| 34 | Press the people button at the top. | The radios that A's radio has heard are listed with their names, numbers and when they were heard. A's own radio is not among them. |
+| 35 | Choose B. Hold the talk button and say a sentence. | A bar above the button names B. B shows and speaks the message, marked as one to it alone. C shows nothing. At A the message turns to *received*. |
+| 36 | Read that message in a plain Meshtastic app on B's radio. | It is among the direct messages from A, not in the channel. |
+| 37 | Send A a direct message from a plain Meshtastic app. | A shows it as *to you alone* and speaks it. *Reply* under it brings up the bar with the name of the sender. |
+| 38 | Press *Everyone* on the bar and talk. | The bar goes. B and C both get the message. |
+| 39 | Choose B, begin a sentence with the microphone locked on, press *Everyone* in the middle of it, and finish. | The whole sentence goes to B alone. The next one goes to everyone. |
+| 40 | Switch B's radio off and send to B alone. | The message says *not confirmed*, or *heard by another node* if a third radio passed it on. It never says *received*. |
+| 41 | Choose a radio whose key A's radio does not have, for example after resetting the node list of A's radio and before B has announced itself again. | The list and the line under the talk button say that the key is missing. A message is marked as not sent for that reason, and nothing goes out. |
+| 42 | With a radio in licensed amateur mode at A, choose B. | The list and the line under the talk button say that everyone on the channel can read the message. B gets it as one to it alone. |
