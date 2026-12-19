@@ -1,13 +1,14 @@
 # LoRaVoiceCore
 
-The parts of an iPhone app that need nothing of Apple, as one Swift package with three
+The parts of the iPhone app that need nothing of Apple, as one Swift package with four
 libraries. They build and are tested on Linux as well as on a Mac.
 
 | Library | Contents | Counterpart in Kotlin |
 |---|---|---|
 | `LoRaVoiceProtocol` | the protocol of [`core/protocol.md`](../../core/protocol.md) | [`android/lib/protocol`](../../android/lib/protocol) |
 | `LoRaVoiceRadio` | the phone's side of the conversation with a Meshtastic radio, without the Bluetooth under it | [`android/lib/radio`](../../android/lib/radio) and what it uses of Meshtastic's library |
-| `LoRaVoiceNode` | the node, which connects ear, mouth and radio | `VoiceNode` in [`android/app`](../../android/app) |
+| `LoRaVoiceNode` | the node, which connects ear, mouth and radio, and the station, which runs node and radio together | `VoiceNode` in [`android/app`](../../android/app) |
+| `LoRaVoiceModel` | what the screens of the app show and what the user can do, without the screens | the view models in [`android/app`](../../android/app) |
 
 ## The protocol
 
@@ -74,6 +75,46 @@ for effect in node.handle(.received(message, radio: state), nowMillis: now) {
 `messages`, `sound`, `talk`, `voices` and `target`. The node is not thread safe: one
 event at a time.
 
+## The station
+
+`Station` is the radio client and the node as one machine, and what an app uses. It
+passes what the node wants sent to the client and what the client receives to the node,
+each in its order, and wakes whichever of the two is due. What is left for the app is
+what needs the phone: Bluetooth, the microphone, the loudspeaker and the screen.
+
+```swift
+let station = Station(neutralVoice: neutral, canListen: true, prepare: { text in text })
+
+for effect in station.handle(.fromRadio(bytes), nowMillis: now) {
+    switch effect {
+    case .toRadio(let bytes): ...                      // write to the radio
+    case .restartLink, .closeLink: ...                 // drop the connection
+    case .listen, .wantMicrophone: ...                 // the ear
+    case .speak, .stopSpeaking: ...                    // the mouth
+    }
+}
+// If nothing else happens before station.wakeAt, hand in .wake then.
+```
+
+It shows what its parts show: `radio`, `nodes`, `messages`, `sound`, `talk`, `voices`
+and `target`.
+
+## The model
+
+`AppModel` is the app without its screens and without Bluetooth: it runs a station, keeps the radio
+that the user chose, and says what there is to show. [`ios/app`](../app) adds the two things that
+need the iPhone.
+
+| File | Contents |
+|---|---|
+| `AppModel.swift` | looking for radios, choosing one, connecting again, sending, and whom the user talks to |
+| `RadioLink.swift` | what the model needs from outside: a connection to a radio (`RadioLink`), settings that outlive the app (`SettingsStore`) and a call at a time (`Waker`) |
+| `People.swift` | who is on the list of people, who can read a message for one node, how long ago a node was heard |
+| `Texts.swift` | the words of the app, the ones of the Android app; names from radios are cleaned here |
+| `Models.swift` | the neutral voice of [`core/models.json`](../../core/models.json), which a test keeps the same |
+
+Its tests play Bluetooth and the radio, in time that passes only when a test says so.
+
 ## Test
 
 Swift 6.0 or newer:
@@ -104,6 +145,11 @@ python3 ios/core/tools/make_radio_fixtures.py
 The tests of the node are those of the Kotlin node, with simulated radios, an ear and a
 mouth in virtual time (`World.swift`, `Fakes.swift`), and some for what only a node
 driven by events has to get right.
+
+The tests of the station run several of them against radios that speak Meshtastic's
+messages (`FakeDevices.swift`): what one says is spoken on the other side, a voice
+travels on request, a message for one node reaches that node alone, and a phone that
+was away gets what its radio kept for it.
 
 All of them were run on Debian 12 on ARM with Swift 6.4.4. They have not been run on a
 Mac, nothing here was built for an iPhone, and nothing has talked to a radio.

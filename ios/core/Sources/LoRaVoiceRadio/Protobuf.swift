@@ -37,7 +37,12 @@ enum Proto {
 
         /// Nil unless it is valid UTF-8.
         var string: String? {
-            bytes.flatMap { String(validating: $0, as: UTF8.self) }
+            bytes.flatMap { bytes in
+                // Decoding repairs what is wrong, so text that encodes to other bytes was not valid.
+                // `String(validating:as:)` says the same, but only from iOS 18 on.
+                let text = String(decoding: bytes, as: UTF8.self)
+                return text.utf8.elementsEqual(bytes) ? text : nil
+            }
         }
     }
 

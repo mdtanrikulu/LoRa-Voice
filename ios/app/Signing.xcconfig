@@ -1,0 +1,7 @@
+// Who signs the app is yours to say, and stays out of the project. Write the identifier of your team into a
+// file Local.xcconfig next to this one, which git ignores:
+//
+//     DEVELOPMENT_TEAM = ABCDE12345
+//
+// Choosing the team in Xcode works as well, but Xcode then writes it into the project file.
+#include? "Local.xcconfig"

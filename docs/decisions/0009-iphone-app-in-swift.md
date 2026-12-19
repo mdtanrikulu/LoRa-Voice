@@ -14,14 +14,16 @@ platforms, which means writing the Android app again.
 Linux: the protocol, held to the same test vectors and session scenarios as every
 implementation, and the node, held to the tests of the Kotlin node. The node is a state
 machine there, with events going in and effects coming out, because Swift has no way to
-test code that waits in virtual time. `ios/trial` checks the build tools before the
-parts with Apple's libraries are written.
+test code that waits in virtual time. What needs Apple's libraries, Bluetooth and the
+screens, is `ios/app`, a project for Xcode.
 
 **Consequences.** A change to the protocol or to the node has one more implementation to
 update. We found no Meshtastic library for Swift: Meshtastic's own iPhone app has the
 messages as a package and the rest inside the app. So the client for the radio is ours
 to write and to keep up with the firmware, unlike decision 6 for Android. It reads and
 writes the few fields it needs itself and is tested against bytes from Meshtastic's
-library for Python, which keeps Meshtastic's generated code out of the app. Should the
-build tools for Linux not hold up, the same code builds with Xcode on a Mac. Whether an
-app under the GPL can be offered in the App Store is not settled by this.
+library for Python, which keeps Meshtastic's generated code out of the app. The app
+itself is built with Xcode on a Mac after all: a trial of the build tools for Linux was
+written and dropped unbuilt once a Mac was at hand. The compiler on Linux does not know
+which calls an iPhone lacks, so such mistakes show only in Xcode. Whether an app under
+the GPL can be offered in the App Store is not settled by this.

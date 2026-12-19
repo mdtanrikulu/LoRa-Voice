@@ -295,4 +295,24 @@ final class MeshWireTests: XCTestCase {
         let known = fixtures.frame("config-complete")
         XCTAssertEqual(FromRadio.parse(unknown + known + unknown), .configComplete(69420))
     }
+
+    func testOnlyValidUtf8IsText() {
+        XCTAssertEqual(Proto.Value.bytes(Array("Zoë 📻".utf8)).string, "Zoë 📻")
+        XCTAssertEqual(Proto.Value.bytes([]).string, "")
+        // The sign that stands for what could not be read is itself valid.
+        XCTAssertEqual(Proto.Value.bytes([0xEF, 0xBF, 0xBD]).string, "\u{FFFD}")
+        let invalid: [[UInt8]] = [
+            [0xFF],
+            [0x41, 0xC3, 0x28],
+            // Cut off in the middle of a sign.
+            [0xE2, 0x82],
+            // Longer than needed, and half of a pair.
+            [0xC0, 0x80],
+            [0xED, 0xA0, 0x80],
+        ]
+        for bytes in invalid {
+            XCTAssertNil(Proto.Value.bytes(bytes).string, "\(bytes)")
+        }
+        XCTAssertNil(Proto.Value.varint(65).string)
+    }
 }

@@ -32,9 +32,12 @@ Version 2 is a new start and does not interoperate with earlier code.
 - `ios/core/`: the protocol in Swift, which passes the test files of the specification;
   the conversation with a Meshtastic radio, tested with messages from Meshtastic's own
   library; and the node that connects ear, mouth and radio, which passes the tests of
-  the Kotlin node. There is no iPhone app yet, and none of it has talked to a radio.
-- `ios/trial/`: a trial that checks whether the parts of an iPhone app can be built on
-  Linux. It has not been built for an iPhone yet.
+  the Kotlin node. A station runs radio and node together, so that an app only adds
+  Bluetooth, sound and screens, and a model says what the screens show.
+- `ios/app/`: the iPhone app, as a project for Xcode. This first version connects to a
+  radio over Bluetooth, lists the radios that it has heard, and sends and shows text
+  messages, to everyone or to one radio alone. It does not listen or speak yet, and
+  it has not run on an iPhone.
 
 ### Changed
 

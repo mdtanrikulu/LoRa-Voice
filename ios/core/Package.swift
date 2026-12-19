@@ -20,9 +20,13 @@ let package = Package(
             name: "LoRaVoiceNode",
             targets: ["LoRaVoiceNode"]
         ),
+        .library(
+            name: "LoRaVoiceModel",
+            targets: ["LoRaVoiceModel"]
+        ),
     ],
-    // Nothing here uses anything of Apple, so that all of it builds and is tested on
-    // Linux as well.
+    // Nothing here uses anything that only Apple has, so that all of it builds and is
+    // tested on Linux as well.
     targets: [
         // The protocol of core/protocol.md.
         .target(
@@ -49,7 +53,16 @@ let package = Package(
         ),
         .testTarget(
             name: "LoRaVoiceNodeTests",
-            dependencies: ["LoRaVoiceNode"]
+            dependencies: ["LoRaVoiceNode", "LoRaVoiceRadio", "LoRaVoiceProtocol"]
+        ),
+        // What the screens of the app show, without the screens.
+        .target(
+            name: "LoRaVoiceModel",
+            dependencies: ["LoRaVoiceProtocol", "LoRaVoiceRadio", "LoRaVoiceNode"]
+        ),
+        .testTarget(
+            name: "LoRaVoiceModelTests",
+            dependencies: ["LoRaVoiceModel", "LoRaVoiceNode", "LoRaVoiceRadio", "LoRaVoiceProtocol"]
         ),
     ]
 )
