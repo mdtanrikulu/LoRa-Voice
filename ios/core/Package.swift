@@ -12,16 +12,44 @@ let package = Package(
             name: "LoRaVoiceProtocol",
             targets: ["LoRaVoiceProtocol"]
         ),
+        .library(
+            name: "LoRaVoiceRadio",
+            targets: ["LoRaVoiceRadio"]
+        ),
+        .library(
+            name: "LoRaVoiceNode",
+            targets: ["LoRaVoiceNode"]
+        ),
     ],
+    // Nothing here uses anything of Apple, so that all of it builds and is tested on
+    // Linux as well.
     targets: [
-        // The protocol of core/protocol.md. It uses nothing of Apple, so that it
-        // builds and is tested on Linux as well.
+        // The protocol of core/protocol.md.
         .target(
             name: "LoRaVoiceProtocol"
         ),
         .testTarget(
             name: "LoRaVoiceProtocolTests",
             dependencies: ["LoRaVoiceProtocol"]
+        ),
+        // A Meshtastic radio, reduced to what LoRa-Voice needs.
+        .target(
+            name: "LoRaVoiceRadio",
+            dependencies: ["LoRaVoiceProtocol"]
+        ),
+        .testTarget(
+            name: "LoRaVoiceRadioTests",
+            dependencies: ["LoRaVoiceRadio"],
+            exclude: ["Fixtures"]
+        ),
+        // What connects ear, mouth and radio.
+        .target(
+            name: "LoRaVoiceNode",
+            dependencies: ["LoRaVoiceProtocol", "LoRaVoiceRadio"]
+        ),
+        .testTarget(
+            name: "LoRaVoiceNodeTests",
+            dependencies: ["LoRaVoiceNode"]
         ),
     ]
 )

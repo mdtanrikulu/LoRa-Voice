@@ -14,3 +14,4 @@ record replaces it and the old one links to it.
 | [6](0006-meshtastic-sdk-and-gpl.md) | Use the official Meshtastic libraries and the GPL | accepted |
 | [7](0007-four-bits-per-value.md) | Send a voice with four bits per value | accepted |
 | [8](0008-smaller-model-files.md) | Publish smaller model files | accepted |
+| [9](0009-iphone-app-in-swift.md) | Write the iPhone app in Swift | accepted |

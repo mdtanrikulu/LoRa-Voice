@@ -1,8 +1,15 @@
 # LoRaVoiceCore
 
-The protocol of [`core/protocol.md`](../../core/protocol.md) in Swift, as the package
-`LoRaVoiceProtocol`. It is the counterpart of
-[`android/lib/protocol`](../../android/lib/protocol) and has the same parts:
+The parts of an iPhone app that need nothing of Apple, as one Swift package with three
+libraries. They build and are tested on Linux as well as on a Mac.
+
+| Library | Contents | Counterpart in Kotlin |
+|---|---|---|
+| `LoRaVoiceProtocol` | the protocol of [`core/protocol.md`](../../core/protocol.md) | [`android/lib/protocol`](../../android/lib/protocol) |
+| `LoRaVoiceRadio` | the phone's side of the conversation with a Meshtastic radio, without the Bluetooth under it | [`android/lib/radio`](../../android/lib/radio) and what it uses of Meshtastic's library |
+| `LoRaVoiceNode` | the node, which connects ear, mouth and radio | `VoiceNode` in [`android/app`](../../android/app) |
+
+## The protocol
 
 | File | Contents |
 |---|---|
@@ -13,7 +20,59 @@ The protocol of [`core/protocol.md`](../../core/protocol.md) in Swift, as the pa
 | `DisplayText.swift` | cleaning of text from the radio before it is shown, section 7 |
 | `NodeId.swift`, `VoiceModels.swift` | node numbers and the registry of voice models |
 
-It uses nothing of Apple, so that it builds and is tested on Linux as well as on a Mac.
+## The radio
+
+Meshtastic has no library for Swift, so `MeshClient` does what the Android app leaves to
+Meshtastic's: it asks the radio for its configuration and its nodes when a connection
+comes up, keeps the list of nodes, sends texts at least two and a half seconds apart,
+and tells what became of each: confirmed by its receiver, heard by another node, not
+confirmed, or refused for lack of a key. What arrives is passed on if it is for this
+node on the channel in use. A control packet that is not encrypted for this node alone
+is left out if the radio knows the key of its sender.
+
+It is a state machine like the node, and used the same way: the app has the Bluetooth
+connection, hands in what happens there (`linkUp`, `fromRadio`, `linkDown`) and what
+the node wants sent, and carries out the effects (`toRadio`, `received`, `delivery`
+and so on). It writes a heartbeat to the radio every 30 seconds, as Meshtastic's
+library does, so that the radio does not go to sleep. That goes over Bluetooth only and
+never on the air.
+
+`MeshWire.swift` reads and writes the messages of
+[`meshtastic/protobufs`](https://github.com/meshtastic/protobufs), reduced to the
+fields that are used, and `Protobuf.swift` their wire format. Fields that it does not
+know are skipped, and what is malformed is dropped.
+
+The Bluetooth under it is not written yet, and none of this has talked to a radio.
+
+## The node
+
+`VoiceNode` decides what a node does: whom a sentence goes to, when a message is spoken
+and in which voice, how long the first message of somebody waits for their voice, what
+happens while the user talks or another app has the loudspeaker, and what is shown as
+delivered.
+
+It is a state machine, like the session of the protocol. An app hands it every event
+with the time, and gets back what to do:
+
+```swift
+let node = VoiceNode(neutralVoice: neutral, canListen: true, prepare: { text in text })
+
+for effect in node.handle(.received(message, radio: state), nowMillis: now) {
+    switch effect {
+    case .sendText(let id, let text, let to): ...      // then .textTaken or .textRefused
+    case .sendControl(let to, let packet): ...
+    case .listen(let microphoneWanted): ...            // then .microphone, .heard
+    case .wantMicrophone(let isWanted): ...
+    case .speak(let utterance, let text, let voice): ... // then .spoken
+    case .stopSpeaking(let utterance): ...
+    }
+}
+// If nothing else happens before node.wakeAt, hand in .wake then.
+```
+
+`NodeEvent.swift` lists the events and effects, `NodeState.swift` what the node shows:
+`messages`, `sound`, `talk`, `voices` and `target`. The node is not thread safe: one
+event at a time.
 
 ## Test
 
@@ -24,16 +83,32 @@ cd ios/core
 swift test
 ```
 
-The tests replay [`core/test-vectors.json`](../../core/test-vectors.json) and
-[`core/session-scenarios.json`](../../core/session-scenarios.json), which every
+The tests of the protocol replay [`core/test-vectors.json`](../../core/test-vectors.json)
+and [`core/session-scenarios.json`](../../core/session-scenarios.json), which every
 implementation has to pass, and repeat the other tests of the Kotlin library. They find
 the files relative to their own place in the repository. Set `LORAVOICE_CORE` to use
 another directory.
 
-They were run on Debian 12 on ARM with Swift 6.4.4. They have not been run on a Mac or
-built for an iPhone.
+The tests of the radio compare with bytes from Meshtastic's own library for Python:
+[`Fixtures/meshtastic.json`](Tests/LoRaVoiceRadioTests/Fixtures/meshtastic.json) holds
+38 messages from a radio and 7 to it. Messages that are read have to give the right
+values, and messages that are written have to have the same bytes. The client is then
+tested against a radio that answers with these messages. After adding a message to
+`MeshWire.swift`, add it to the script and run it again:
 
-## Differences from the Kotlin library
+```bash
+pip install meshtastic
+python3 ios/core/tools/make_radio_fixtures.py
+```
+
+The tests of the node are those of the Kotlin node, with simulated radios, an ear and a
+mouth in virtual time (`World.swift`, `Fakes.swift`), and some for what only a node
+driven by events has to get right.
+
+All of them were run on Debian 12 on ARM with Swift 6.4.4. They have not been run on a
+Mac, nothing here was built for an iPhone, and nothing has talked to a radio.
+
+## Differences from the Kotlin code
 
 - Node numbers and profile ids are `UInt32`, model ids `UInt16`, bytes `[UInt8]`.
 - `ControlPacket` is an enum with one case for each kind of packet.
@@ -43,3 +118,15 @@ built for an iPhone.
   playback without a start in `HalfDuplexGate`. What comes from the radio never does.
 - A Swift string cannot hold half of a surrogate pair, so `TextMessages.split` has
   nothing to refuse there.
+- The Kotlin node runs as coroutines and waits by itself. The Swift node has no clock
+  and no threads: it gets the time with every event and says when it wants to be woken.
+  That makes every test repeatable without a test scheduler, which Swift lacks.
+- One test is set up differently. In Kotlin, forty messages that arrive at the same
+  moment are all taken in before the node decides what to speak. Here each is an event
+  of its own, so the test lets them arrive while another message is being spoken.
+- A message from the radio does not show its text or payload when it is printed, and
+  an effect holds a voice as a `VoiceProfile`, which does not show itself either.
+- The messages of Meshtastic are read and written by code of our own for the few fields
+  in use, where Kotlin has code generated from all of Meshtastic's definitions.
+- A text that the radio refuses at once for lack of the receiver's key is reported as
+  that. The Android app reports this case as not confirmed.

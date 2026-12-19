@@ -25,8 +25,10 @@ the [design decisions](decisions/README.md).
 platforms share no code apart from `native/`, which is what keeps the specification
 honest: two independent implementations have to agree with the same test files.
 
-`ios/core/` is the protocol once more, in Swift and tested with the same files. An
-iPhone app does not exist yet.
+`ios/core/` is the protocol once more, in Swift and tested with the same files, and the
+node of the Android app as a state machine. It also has a client for Meshtastic radios
+of its own, since Meshtastic's libraries do not cover Swift. An iPhone app does not
+exist yet ([decision 9](decisions/0009-iphone-app-in-swift.md)).
 
 `demo/` is a web page with its own small implementation of the protocol, tested with the
 same files. Its radio is simulated and its speech was made beforehand with `native/`.

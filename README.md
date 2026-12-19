@@ -74,7 +74,7 @@ the models, which are downloaded once.
 | [`python/`](python/README.md) | command-line program and library, the reference implementation |
 | [`android/`](android/README.md) | Android app |
 | [`demo/`](demo/README.md) | web pages: a demo with simulated radios, and the specification with interactive figures |
-| [`ios/`](ios/README.md) | the beginning of an iPhone app: the protocol in Swift, and a trial that checks whether an app can be built without a Mac. There is no app yet |
+| [`ios/`](ios/README.md) | the beginning of an iPhone app: the protocol, the radio's messages and the node in Swift, and a trial that checks whether an app can be built without a Mac. There is no app yet |
 | [`docs/`](docs/architecture.md) | [architecture](docs/architecture.md), [decisions](docs/decisions/README.md), [voice evaluation](docs/evaluation.md), [field test](docs/field-test.md) |
 
 ## Contributing
