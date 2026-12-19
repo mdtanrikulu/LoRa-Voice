@@ -1,13 +1,14 @@
 import Combine
 import Foundation
 import LoRaVoiceModel
+import UIKit
 
 /// What the screens watch: the model of the app, with Bluetooth, the clock and the settings of this phone.
 final class Screen: ObservableObject {
     let model: AppModel
     private let link = BluetoothLink()
 
-    /// Whether the user has begun to set the app up, which is when iOS asks about Bluetooth.
+    /// Whether the app has begun to use Bluetooth, which is when iOS asks the user about it.
     @Published private(set) var hasBegun: Bool
 
     init() {
@@ -25,15 +26,22 @@ final class Screen: ObservableObject {
         }
     }
 
-    /// The user wants to choose a radio.
+    /// The user wants to find a radio.
     func begin() {
         hasBegun = true
         link.activate()
         model.lookForRadios()
     }
 
-    /// The time by the clock on the wall, in milliseconds, as radios count it.
-    var now: Int64 {
-        Int64(Date().timeIntervalSince1970 * 1_000)
+    /// How loud the microphone hears, from 0 to 1. This version does not listen.
+    var level: Double {
+        0
+    }
+
+    /// Opens the settings of the phone for this app, where Bluetooth is allowed.
+    func openSettings() {
+        if let settings = URL(string: UIApplication.openSettingsURLString) {
+            UIApplication.shared.open(settings)
+        }
     }
 }

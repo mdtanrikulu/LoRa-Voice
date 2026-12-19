@@ -1,213 +1,236 @@
 import LoRaVoiceModel
 import LoRaVoiceNode
 import LoRaVoiceProtocol
-import LoRaVoiceRadio
 import SwiftUI
 
-/// The conversation: what was said, whom the user talks to, and a line to write on.
+/// A walkie-talkie: the conversation under the sky, and the talk button on the hills.
 struct TalkView: View {
     @ObservedObject var screen: Screen
+    let onRadio: () -> Void
+    let onPeople: () -> Void
+    let onSettings: () -> Void
+
+    @State private var isTyping = false
     @Environment(\.palette) private var palette
-    @State private var draft = ""
-    @State private var showsPeople = false
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-            feed
-        }
-        .background(palette.ground.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom) {
-            composer
-        }
-        .sheet(isPresented: $showsPeople) {
-            PeopleView(screen: screen)
-                .environment(\.palette, palette)
-        }
-    }
-
-    // MARK: The radio
-
-    private var header: some View {
-        let model = screen.model
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .center, spacing: 12) {
-                Text(Texts.name(of: model.chosen))
-                    .font(.lvHeading)
-                    .foregroundColor(palette.onSky)
-                    .lineLimit(1)
-                Spacer()
-                Menu {
-                    Button("Choose another radio", role: .destructive) {
-                        model.forgetRadio()
-                    }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .font(.lvHeading)
-                        .foregroundColor(palette.onSky)
-                }
-                .accessibilityLabel("More")
+            TalkHeader(screen: screen, onRadio: onRadio, onPeople: onPeople, onSettings: onSettings)
+            Conversation(screen: screen, isTyping: isTyping, onRadio: onRadio)
+            if let target = screen.model.target {
+                Alone(screen: screen, target: target)
+                    .padding(.bottom, 12)
             }
-            Text(model.status ?? "Connected, on \(Texts.name(of: model.channel))")
-                .font(.lvSmall)
-                .foregroundColor(palette.onSky)
-            if hasFailed, model.bluetooth == .on {
-                Button("Try again") {
-                    model.tryAgain()
-                }
-                .font(.lvButton)
-                .foregroundColor(palette.onSky)
+            if isTyping {
+                Typing(screen: screen) { isTyping = false }
+            } else {
+                Console(screen: screen) { isTyping = true }
             }
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.sky.ignoresSafeArea(edges: .top))
+        .pageWide()
+        .background { backdrop }
     }
 
-    private var hasFailed: Bool {
-        if case .failed = screen.model.radio {
-            return true
+    /// The sky and the hills, from one edge of the screen to the other. They are behind the keyboard too, so they
+    /// stay where they are when it comes up.
+    private var backdrop: some View {
+        ZStack(alignment: .bottom) {
+            palette.sky
+            Hills().frame(height: 330)
         }
-        return false
-    }
-
-    // MARK: What was said
-
-    private var feed: some View {
-        let messages = screen.model.messages
-        return ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 14) {
-                    if messages.isEmpty {
-                        Text("Nothing was said yet. What you write here is spoken by the Android app on the other side, and shown here.")
-                            .font(.lvSmall)
-                            .foregroundColor(palette.quiet)
-                    }
-                    ForEach(messages) { message in
-                        MessageRow(message: message, label: label(of: message))
-                            .id(message.id)
-                    }
-                }
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .onChange(of: messages.count) { _ in
-                if let last = messages.last {
-                    withAnimation {
-                        proxy.scrollTo(last.id, anchor: .bottom)
-                    }
-                }
-            }
-        }
-    }
-
-    /// Who said it, and to whom if not to everyone.
-    private func label(of message: ChatMessage) -> String {
-        let nodes = screen.model.nodes
-        if let from = message.from {
-            let name = Texts.name(of: nodes[from], id: from)
-            return message.isDirect ? "\(name), to you alone" : name
-        }
-        if let to = message.to {
-            return "You, to \(Texts.name(of: nodes[to], id: to)) alone"
-        }
-        return "You"
-    }
-
-    // MARK: What the user writes
-
-    private var composer: some View {
-        let model = screen.model
-        let target = model.target.map { id in model.nodes[id] ?? RadioNode(id: id, name: nil) }
-        return VStack(alignment: .leading, spacing: 10) {
-            Button {
-                showsPeople = true
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: target == nil ? "person.3.fill" : "person.fill")
-                    Text(Texts.audience(target: target, privacy: model.privacy, channel: model.channel))
-                        .font(.lvSmall)
-                        .multilineTextAlignment(.leading)
-                    Spacer()
-                    Image(systemName: "chevron.up")
-                }
-                .foregroundColor(model.privacy == .noKey ? palette.bad : palette.ink)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Choose whom to talk to")
-            HStack(alignment: .bottom, spacing: 10) {
-                TextField("Message", text: $draft, axis: .vertical)
-                    .lineLimit(1...4)
-                    .textFieldStyle(.roundedBorder)
-                Button("Send") {
-                    send()
-                }
-                .font(.lvButton)
-                .disabled(!canSendDraft)
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(palette.card.ignoresSafeArea(edges: .bottom))
-    }
-
-    private var trimmedDraft: String {
-        draft.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private var canSendDraft: Bool {
-        screen.model.canSend && !trimmedDraft.isEmpty
-    }
-
-    private func send() {
-        guard canSendDraft else {
-            return
-        }
-        screen.model.send(trimmedDraft)
-        draft = ""
+        .ignoresSafeArea()
     }
 }
 
-/// One message, with who said it and what became of it.
-struct MessageRow: View {
-    let message: ChatMessage
-    let label: String
+/// The radio and how it is doing, which is also the way to another radio, and the people and the settings.
+private struct TalkHeader: View {
+    @ObservedObject var screen: Screen
+    let onRadio: () -> Void
+    let onPeople: () -> Void
+    let onSettings: () -> Void
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let isMine = message.from == nil
-        VStack(alignment: isMine ? .trailing : .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                if let from = message.from {
-                    Circle()
-                        .fill(Brand.color(of: from))
-                        .frame(width: 10, height: 10)
+        let model = screen.model
+        let isLost = model.isRadioLost
+        let status = Texts.pill(
+            radio: model.radio, bluetooth: model.bluetooth, hasRadio: model.chosen != nil, channel: model.channelName
+        )
+        HStack(spacing: 10) {
+            Button(action: onRadio) {
+                HStack(spacing: 10) {
+                    Badge(
+                        icon: .radio,
+                        back: model.isConnected ? Brand.green : isLost ? Brand.signal : Brand.grey,
+                        tint: model.isConnected ? .white : Brand.ink
+                    )
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(Texts.name(of: model.chosen))
+                            .lettering(.label.with(size: 15, line: 18), isLost ? .white : palette.ink)
+                            .lineLimit(1)
+                        Text(status)
+                            .lettering(.small.with(size: 13, line: 16), isLost ? Brand.softOnDark : palette.quiet)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Text(label)
-                    .font(.lvLabel)
-                    .foregroundColor(palette.quiet)
+                .padding(EdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 16))
+                .surface(Capsule(), fill: isLost ? Brand.ink : palette.card, shadow: palette.shadow)
             }
-            Text(message.text)
-                .font(.lvBody)
-                .foregroundColor(isMine ? palette.onMain : palette.ink)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(isMine ? palette.main : palette.soft)
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            if let delivery = message.delivery {
-                Text(Texts.delivery(delivery))
-                    .font(.lvSmall)
-                    .foregroundColor(isBad(delivery) ? palette.bad : palette.quiet)
-            }
+            .buttonStyle(Pressable())
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(model.chosen == nil ? "Choose radio" : "Choose another radio")
+            RoundButton(icon: .people, label: "People", size: 52, action: onPeople)
+            RoundButton(icon: .tune, label: "Settings", size: 52, action: onSettings)
         }
-        .frame(maxWidth: .infinity, alignment: isMine ? .trailing : .leading)
+        .padding(EdgeInsets(top: 12, leading: 16, bottom: 0, trailing: 16))
     }
+}
 
-    private func isBad(_ delivery: ChatMessage.DeliveryState) -> Bool {
-        switch delivery {
-        case .notConfirmed, .noKey, .notSent: return true
-        case .sending, .received, .heard: return false
+/// Whom the user talks to alone, where it cannot be overlooked, and the way back to everyone.
+private struct Alone: View {
+    @ObservedObject var screen: Screen
+    let target: NodeId
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let model = screen.model
+        HStack(spacing: 10) {
+            screen.face(of: target, size: 40, back: Brand.hollow)
+            Text("To \(model.name(of: target)) alone")
+                .lettering(.label.with(size: 15, line: 18), .white)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                model.talk(to: nil)
+            } label: {
+                Text("Everyone")
+                    .lettering(.small.with(weight: 800), Brand.ink)
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 44)
+                    .background(Capsule().fill(Brand.sun))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(Pressable())
+            .accessibilityLabel("Talk to everyone on \(model.channelName) again")
         }
+        .padding(6)
+        .surface(Capsule(), fill: Brand.ink, edge: Brand.color(of: target), edgeWidth: 3, shadow: palette.shadow)
+        .padding(.horizontal, 16)
+    }
+}
+
+/// The talk button with the way to typing on one side and the lock on the other, and what the button does.
+private struct Console: View {
+    @ObservedObject var screen: Screen
+    let onType: () -> Void
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let model = screen.model
+        let mode = model.talkMode
+        let title = Texts.talkTitle(mode)
+        let speaker = model.sound.speakingFor.map(model.name(of:))
+        let isLocked = mode == .handsFree
+        let isLit = isLocked || mode == .held
+        VStack(spacing: 0) {
+            HStack(spacing: 26) {
+                RoundButton(icon: .keyboard, label: "Type a message", isEnabled: model.isConnected, action: onType)
+                TalkButton(
+                    mode: mode, size: 156, title: title,
+                    onHold: { model.setTalking($0) }, onHandsFree: { model.setHandsFree($0) }, onType: onType
+                )
+                RoundButton(
+                    icon: isLocked ? .lock : .lockOpen,
+                    label: isLocked ? "Switch the microphone off" : "Keep the microphone on",
+                    back: isLit ? Brand.ink : nil,
+                    tint: isLit ? Brand.sun : nil,
+                    isEnabled: mode.canTalk
+                ) {
+                    model.setHandsFree(!isLocked)
+                }
+            }
+            // What the button does is its name for a screen reader, so the title is not read twice.
+            Text(title)
+                .lettering(.heading.with(size: 22, line: 26), .white)
+                .padding(.top, 18)
+                .accessibilityHidden(true)
+            Text(Texts.talkHint(mode, audience: model.audience, speaker: speaker))
+                .lettering(.small, Brand.softOnDark)
+                .multilineTextAlignment(.center)
+                .padding(.top, 2)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(EdgeInsets(top: 0, leading: 16, bottom: 14, trailing: 16))
+    }
+}
+
+private let fieldShape = RoundedRectangle(cornerRadius: 18)
+
+/// Typing instead of talking: the text, how much of a message it fills, and the way back to the button.
+private struct Typing: View {
+    @ObservedObject var screen: Screen
+    let onClose: () -> Void
+    @State private var draft = ""
+    @FocusState private var isFocused: Bool
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let model = screen.model
+        let hint = model.target.map { "Message to \(model.name(of: $0)) alone" } ?? "Message to \(model.channelName)"
+        let isBlank = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                TextField("", text: $draft, prompt: Text(hint).foregroundColor(palette.quiet), axis: .vertical)
+                    .lettering(.body, palette.ink)
+                    .lineLimit(1...4)
+                    .focused($isFocused)
+                    .tint(palette.ink)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 16)
+                    .frame(minHeight: 56)
+                    .surface(fieldShape, fill: palette.card, shadow: palette.shadow)
+                    .accessibilityLabel(hint)
+                RoundButton(
+                    icon: .send, label: "Send", back: palette.main, tint: palette.onMain,
+                    isEnabled: !isBlank && model.isConnected
+                ) {
+                    model.send(draft)
+                    draft = ""
+                }
+            }
+            HStack(spacing: 8) {
+                SizeLine(text: draft)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button(action: onClose) {
+                    Icon(.mic, color: palette.ink)
+                        .frame(width: touchTarget, height: touchTarget)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(Pressable())
+                .accessibilityLabel("Back to talking")
+            }
+            .padding(.leading, 14)
+            .surface(fieldShape, fill: palette.card, shadow: palette.shadow)
+        }
+        .padding(EdgeInsets(top: 0, leading: 16, bottom: 14, trailing: 16))
+        .onAppear {
+            // The field takes the keyboard as soon as it shows, which is a moment after it appears.
+            DispatchQueue.main.async { isFocused = true }
+        }
+    }
+}
+
+/// The size of a text that is not sent yet: of one message, or of how many it takes.
+struct SizeLine: View {
+    let text: String
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let size = Texts.size(of: text)
+        HStack(spacing: 8) {
+            Text(size.bytes).lettering(.mono, palette.ink)
+            Text(size.messages).lettering(.small.with(size: 13), palette.quiet)
+        }
+        .accessibilityElement(children: .combine)
     }
 }

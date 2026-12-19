@@ -11,6 +11,11 @@ public enum Models {
         return profile
     }()
 
+    /// How many bytes a voice takes on the air.
+    public static var profileBytes: Int {
+        neutralVoice.bytes.count
+    }
+
     static let neutralVoiceHex =
         "4c560201010002c0db24ec3d6a98777b16b769c89b5a694b687d469b82b98a648797ab77858cc638" +
         "8ab8164949984b57eb962a7558657ab844e625c8b7b3377a6a5a6664779b79a7bb6a66987b88a783" +

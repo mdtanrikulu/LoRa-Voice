@@ -34,10 +34,12 @@ Version 2 is a new start and does not interoperate with earlier code.
   library; and the node that connects ear, mouth and radio, which passes the tests of
   the Kotlin node. A station runs radio and node together, so that an app only adds
   Bluetooth, sound and screens, and a model says what the screens show.
-- `ios/app/`: the iPhone app, as a project for Xcode. This first version connects to a
-  radio over Bluetooth, lists the radios that it has heard, and sends and shows text
-  messages, to everyone or to one radio alone. It does not listen or speak yet, and
-  it has not run on an iPhone.
+- `ios/app/`: the iPhone app, as a project for Xcode, in the design of the Android app:
+  the welcome, the search for the radio, the conversation with the talk button, the
+  people and the settings, by day and by night. It connects to a radio over Bluetooth
+  and sends and shows text messages, to everyone or to one radio alone. It does not
+  listen or speak yet, so the talk button opens the keyboard. It builds with Xcode;
+  nothing has run on an iPhone.
 
 ### Changed
 

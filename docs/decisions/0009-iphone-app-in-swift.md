@@ -25,5 +25,8 @@ writes the few fields it needs itself and is tested against bytes from Meshtasti
 library for Python, which keeps Meshtastic's generated code out of the app. The app
 itself is built with Xcode on a Mac after all: a trial of the build tools for Linux was
 written and dropped unbuilt once a Mac was at hand. The compiler on Linux does not know
-which calls an iPhone lacks, so such mistakes show only in Xcode. Whether an app under
-the GPL can be offered in the App Store is not settled by this.
+which calls an iPhone lacks, so such mistakes show only in Xcode. The screens are
+written a second time as well, in SwiftUI after the design of the Android app. Their
+words and the numbers of their pictures are in `ios/core`, where tests hold them, so
+that the two apps differ only where the phones do. Whether an app under the GPL can be
+offered in the App Store is not settled by this.

@@ -4,71 +4,196 @@ import LoRaVoiceRadio
 
 /// What the app says to the user where it takes more than a fixed line, in the words of the Android app.
 public enum Texts {
-    /// The name to show for a node. Names come from the radio and are untrusted, so they are cleaned.
-    public static func name(of node: RadioNode?, id: NodeId) -> String {
+    // MARK: Names
+
+    /// The name a node gave itself, cleaned, or nil if it has none. Names come from the radio and are untrusted:
+    /// anyone can choose any name.
+    public static func ownName(of node: RadioNode?) -> String? {
         let name = node?.name.map(DisplayText.clean) ?? ""
-        return name.isEmpty ? String(describing: id) : name
+        return name.isEmpty ? nil : name
+    }
+
+    /// How a sender is called: by its name, or by its number if it has none.
+    public static func name(of node: RadioNode?, id: NodeId) -> String {
+        ownName(of: node) ?? String(describing: id)
+    }
+
+    /// The sign that stands for a sender whose voice is not known: the first letter or digit of its name.
+    public static func letter(of node: RadioNode?) -> String {
+        ownName(of: node)?.first { $0.isLetter || $0.isNumber }.map { String($0).uppercased() } ?? "?"
     }
 
     public static func name(of radio: SavedRadio?) -> String {
-        let name = radio?.name.map(DisplayText.clean) ?? ""
+        guard let radio else {
+            return "No radio chosen"
+        }
+        return radioName(radio.name)
+    }
+
+    public static func name(of radio: FoundRadio) -> String {
+        radioName(radio.name)
+    }
+
+    private static func radioName(_ name: String?) -> String {
+        let name = name.map(DisplayText.clean) ?? ""
         return name.isEmpty ? "Radio without a name" : name
     }
 
-    public static func name(of channel: RadioChannel?) -> String {
-        guard let channel else {
-            return "the channel"
-        }
-        let name = channel.name.map(DisplayText.clean) ?? ""
+    /// The channel as it is called in a sentence: by its name, or by its number if it has none.
+    ///
+    /// - Parameters:
+    ///   - channel: what the radio told of the channel, or nil if it has not.
+    ///   - index: the number of the channel.
+    public static func channel(_ channel: RadioChannel?, index: Int) -> String {
+        let name = channel?.name.map(DisplayText.clean) ?? ""
         if !name.isEmpty {
             return name
         }
-        return channel.isPrimary ? "Primary channel" : "Channel \(channel.index)"
+        return channel?.isPrimary ?? (index == 0) ? "Primary channel" : "Channel \(index)"
     }
 
-    /// One line on the state of the connection, or nil when all is well.
-    public static func status(_ radio: RadioState, bluetooth: BluetoothState) -> String? {
+    // MARK: The radio
+
+    /// A few words on the connection, under the name of the radio.
+    public static func pill(radio: RadioState, bluetooth: BluetoothState, hasRadio: Bool, channel: String) -> String {
+        guard hasRadio else {
+            return "Press to choose one"
+        }
         switch bluetooth {
-        case .off: return "Bluetooth is off. This phone finds radios over Bluetooth."
-        case .notAllowed: return "The app may not use Bluetooth. Allow it in the settings of the phone."
-        case .missing: return "This device has no Bluetooth."
+        case .off: return "Bluetooth is off"
+        case .notAllowed: return "Bluetooth is not allowed"
+        case .missing: return "No Bluetooth on this device"
         case .unknown, .on: break
         }
         switch radio {
-        case .disconnected: return "No radio chosen"
-        case .connecting: return "Connecting to the radio. It has to be on and near."
-        case .reconnecting: return "Connection to the radio lost. Trying again."
-        case .failed(.firmwareTooOld):
+        case .connected: return "Connected, \(channel)"
+        case .failed(.firmwareTooOld): return "Radio needs an update"
+        case .failed(.unreachable): return "Radio does not answer"
+        case .reconnecting: return "Radio lost, trying again"
+        case .disconnected, .connecting: return "Connecting"
+        }
+    }
+
+    /// Why a radio that was tried out cannot be used.
+    public static func problem(_ problem: RadioProblem) -> String {
+        switch problem {
+        case .firmwareTooOld:
             return "The firmware of the radio is too old. Update it with the Meshtastic app or web flasher."
-        case .failed(.unreachable):
-            return "The radio does not answer. Check that it is on and near, and that no other app is connected to it."
-        case .connected: return nil
+        case .unreachable:
+            return "Check that it is on and near, and that no other app is connected to it. "
+                + "If the iPhone asked for a PIN, it has to be the right one."
         }
     }
 
-    public static func delivery(_ state: ChatMessage.DeliveryState) -> String {
-        switch state {
-        case .sending: return "sending"
-        case .received: return "received"
-        case .heard: return "heard by another node"
-        case .notConfirmed: return "not confirmed"
-        case .noKey: return "not sent: your radio does not know the key of that radio yet"
-        case .notSent: return "not sent: the radio did not take it"
+    /// How well a radio is received, or nil if the phone could not tell.
+    public static func signal(strength: Int) -> String? {
+        switch strength {
+        case ...0: return nil
+        case 4...: return "Strong signal"
+        case 3: return "Good signal"
+        default: return "Weak signal"
         }
     }
 
-    /// Who hears what the user says next.
-    public static func audience(target: RadioNode?, privacy: Privacy?, channel: RadioChannel?) -> String {
+    /// The three steps of the setup.
+    public static let steps = ["Radio", "Models", "Voice"]
+
+    /// Where the setup is, as one sentence for a screen reader.
+    public static func step(_ active: Int) -> String {
+        "Step \(active + 1) of \(steps.count): \(steps[active])"
+    }
+
+    // MARK: Talking
+
+    /// What the large button does now.
+    public static func talkTitle(_ mode: TalkMode) -> String {
+        switch mode {
+        case .waiting: return "Waiting for the radio"
+        case .noMicrophone: return "Press to type"
+        case .idle: return "Hold to talk"
+        case .answer: return "Hold to answer"
+        case .held: return "Release to send"
+        case .handsFree: return "Microphone is on"
+        }
+    }
+
+    /// What to know about the button now.
+    ///
+    /// - Parameters:
+    ///   - audience: who hears what the user says next, as ``audience(target:privacy:channel:)`` says it.
+    ///   - speaker: the name of the sender whose message is being spoken.
+    public static func talkHint(_ mode: TalkMode, audience: String, speaker: String?) -> String {
+        switch mode {
+        case .waiting: return "You can talk as soon as it is connected."
+        case .noMicrophone: return "The iPhone app does not listen yet."
+        case .idle: return audience
+        case .answer: return "\(speaker ?? "") is speaking. Holding cuts in."
+        case .held: return "Slide to the lock to keep the microphone on."
+        case .handsFree: return "What you say is sent. Press to switch it off."
+        }
+    }
+
+    /// Who hears what the user says next, which is the one thing to know before talking.
+    ///
+    /// - Parameters:
+    ///   - target: the name of the node that the user talks to alone, or nil if they talk to everyone.
+    ///   - channel: the channel as ``channel(_:index:)`` calls it.
+    public static func audience(target: String?, privacy: Privacy?, channel: String) -> String {
         guard let target, let privacy else {
-            return "Everyone on \(name(of: channel)) hears you."
+            return "Everyone on \(channel) hears you."
         }
-        let name = name(of: target, id: target.id)
         switch privacy {
-        case .encrypted: return "Only \(name) hears you."
-        case .open: return "For \(name), but everyone on the channel can read it."
-        case .noKey: return "Your radio does not know the key of \(name) yet."
+        case .encrypted: return "Only \(target) hears you."
+        case .open: return "For \(target), but everyone on the channel can read it."
+        case .noKey: return "Your radio does not know the key of \(target) yet."
         }
     }
+
+    // MARK: Messages
+
+    public static func bytes(_ count: Int) -> String {
+        count == 1 ? "1 byte" : "\(count) bytes"
+    }
+
+    /// The size of a text that is not sent yet: of one message, or of how many it takes.
+    public static func size(of text: String) -> (bytes: String, messages: String) {
+        let count = text.utf8.count
+        let messages = TextMessages.split(text).count
+        if messages <= 1 {
+            return ("\(count) of \(TextMessages.maxTextBytes) bytes", "in this message")
+        }
+        return (bytes(count), "in \(messages) messages")
+    }
+
+    /// What became of a message of the user, and whether that is bad news.
+    public static func delivery(_ state: ChatMessage.DeliveryState) -> (text: String, isBad: Bool) {
+        switch state {
+        case .sending: return ("sending", false)
+        case .received: return ("received", false)
+        case .heard: return ("heard by another node", false)
+        case .notConfirmed: return ("not confirmed", false)
+        case .noKey: return ("not sent: your radio does not know the key of that radio yet", true)
+        case .notSent: return ("not sent: the radio did not take it", true)
+        }
+    }
+
+    /// How a message of somebody else was heard, or will be.
+    public static func spoken(_ message: ChatMessage, canSpeak: Bool) -> String {
+        if message.isUnspoken {
+            return "not spoken"
+        }
+        switch message.voice {
+        case .theirs?: return "in their voice"
+        case .neutral?: return "in a neutral voice"
+        case nil: return canSpeak ? "waiting to be spoken" : "as text"
+        }
+    }
+
+    public static func voiceArrived(from name: String, bytes count: Int) -> String {
+        "Voice of \(name) arrived, \(bytes(count))"
+    }
+
+    // MARK: People
 
     public static func heard(agoMillis: Int64?) -> String? {
         guard let agoMillis else {
@@ -96,10 +221,15 @@ public enum Texts {
         }
     }
 
-    public static func signal(_ dBm: Int) -> String {
-        if dBm >= -60 {
-            return "Strong signal"
-        }
-        return dBm >= -80 ? "Good signal" : "Weak signal"
+    /// The number of a radio if its name is shown above, when and how it was heard, and what stands in the way,
+    /// on a line of its own.
+    public static func detail(of person: RadioNode, privacy: Privacy, nowMillis: Int64) -> String {
+        let number = ownName(of: person) == nil ? nil : String(describing: person.id)
+        let heard = heard(agoMillis: People.heardAgo(person, nowMillis: nowMillis))
+        let first = [number, heard, hops(person.hops)].compactMap { $0 }.joined(separator: ", ")
+        let problem = privacy == .noKey
+            ? "Your radio does not know its key yet, so nothing can be sent to it alone."
+            : nil
+        return [first.isEmpty ? nil : first, problem].compactMap { $0 }.joined(separator: "\n")
     }
 }

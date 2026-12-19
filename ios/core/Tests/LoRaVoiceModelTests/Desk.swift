@@ -74,6 +74,8 @@ final class FakeLink: RadioLink {
 
 final class FakeSettings: SettingsStore {
     var radio: SavedRadio?
+    var channel = 0
+    var isOnboarded = false
 }
 
 /// Time that passes only when a test says so.
@@ -101,13 +103,17 @@ final class Desk {
     static let radioId = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
 
     let link = FakeLink()
-    let settings = FakeSettings()
+    let settings: FakeSettings
     let waker = FakeWaker()
     private(set) lazy var model = AppModel(link: link, settings: settings, waker: waker, neutralVoice: testVoice(0))
     private(set) var changes = 0
 
-    init(saved: SavedRadio? = nil, bluetooth: BluetoothState? = .on) {
-        settings.radio = saved
+    /// - Parameter settings: what an app before this one left behind, if there was one.
+    init(saved: SavedRadio? = nil, bluetooth: BluetoothState? = .on, settings: FakeSettings = FakeSettings()) {
+        self.settings = settings
+        if let saved {
+            settings.radio = saved
+        }
         model.onChange = { [unowned self] in changes += 1 }
         if let bluetooth {
             link.report?(.bluetooth(bluetooth))
@@ -118,15 +124,19 @@ final class Desk {
         link.report?(.received(message.bytes))
     }
 
-    /// The user chooses the radio, and the radio answers as it should. Bob is the other node that it knows.
+    static let radio = FoundRadio(id: radioId, name: "Ann's radio", signal: -50)
+
+    /// The user tries the radio out, unless the app has one already, the radio answers as it should, and the
+    /// user goes on. Bob is the other node that it knows.
     func connect(firmware: String = "2.7.11.ee68575", isLicensed: Bool = false, bobHasKey: Bool = true) {
         if model.chosen == nil {
             model.lookForRadios()
-            link.report?(.found(FoundRadio(id: Desk.radioId, name: "Ann's radio", signal: -50)))
-            model.choose(model.found[0])
+            link.report?(.found(Desk.radio))
+            model.tryOut(model.found[0])
         }
         link.report?(.up)
         answer(firmware: firmware, isLicensed: isLicensed, bobHasKey: bobHasKey)
+        model.endTrial()
     }
 
     func answer(firmware: String = "2.7.11.ee68575", isLicensed: Bool = false, bobHasKey: Bool = true) {

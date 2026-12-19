@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Writes LoRaVoice.xcodeproj, the project that Xcode opens.
 
-Run it after adding, renaming or removing a file in Sources/LoRaVoice, and after choosing a team in Xcode:
+Run it after adding, renaming or removing a file in Sources/LoRaVoice or in Resources, and after choosing a team
+in Xcode:
 
     python3 ios/app/tools/make_project.py
     python3 ios/app/tools/make_project.py --check    # only says whether the project is up to date
@@ -17,6 +18,7 @@ from pathlib import Path
 
 APP = Path(__file__).resolve().parent.parent
 SOURCES = APP / "Sources" / "LoRaVoice"
+RESOURCES = APP / "Resources"
 PROJECT = APP / "LoRaVoice.xcodeproj" / "project.pbxproj"
 PRODUCTS = ["LoRaVoiceModel", "LoRaVoiceNode", "LoRaVoiceRadio", "LoRaVoiceProtocol"]
 
@@ -24,6 +26,16 @@ PRODUCTS = ["LoRaVoiceModel", "LoRaVoiceNode", "LoRaVoiceRadio", "LoRaVoiceProto
 def ident(key: str) -> str:
     """The same 24 signs for the same thing every time, so that the project only changes when the files do."""
     return hashlib.sha1(f"LoRaVoice:{key}".encode()).hexdigest()[:24].upper()
+
+
+def quoted(name: str) -> str:
+    """A name as the project file writes it: in quotes unless it is made of plain signs only."""
+    return name if re.fullmatch(r"[A-Za-z0-9_./$]+", name) else f'"{name}"'
+
+
+def file_type(name: str) -> str:
+    """What Xcode calls a file of the resources."""
+    return {".xcassets": "folder.assetcatalog", ".txt": "text"}.get(Path(name).suffix, "file")
 
 
 def settings(pairs: dict, indent: str) -> str:
@@ -69,6 +81,8 @@ def project() -> str:
     files = sorted(path.name for path in SOURCES.glob("*.swift"))
     if not files:
         sys.exit(f"no Swift files in {SOURCES}")
+    # The fonts, their licence, and the pictures and colours that iOS itself shows: the icon and the launch screen.
+    resources = sorted(path.name for path in RESOURCES.iterdir() if not path.name.startswith("."))
 
     shared = {
         "ALWAYS_SEARCH_USER_PATHS": "NO",
@@ -97,6 +111,7 @@ def project() -> str:
         "VALIDATE_PRODUCT": "YES",
     })
     app = {
+        "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "CLANG_ENABLE_OBJC_WEAK": "YES",
         "CODE_SIGN_STYLE": "Automatic",
         "CURRENT_PROJECT_VERSION": "1",
@@ -130,6 +145,11 @@ def project() -> str:
             f"{t}{ident('link:' + product)} /* {product} in Frameworks */ = "
             f"{{isa = PBXBuildFile; productRef = {ident('product:' + product)} /* {product} */; }};\n"
         )
+    for name in resources:
+        out.append(
+            f"{t}{ident('bundle:' + name)} /* {name} in Resources */ = "
+            f"{{isa = PBXBuildFile; fileRef = {ident('resource:' + name)} /* {name} */; }};\n"
+        )
     out.append("/* End PBXBuildFile section */\n\n")
 
     out.append("/* Begin PBXFileReference section */\n")
@@ -137,6 +157,11 @@ def project() -> str:
         out.append(
             f"{t}{ident('file:' + name)} /* {name} */ = {{isa = PBXFileReference; "
             f'lastKnownFileType = sourcecode.swift; path = {name}; sourceTree = "<group>"; }};\n'
+        )
+    for name in resources:
+        out.append(
+            f"{t}{ident('resource:' + name)} /* {name} */ = {{isa = PBXFileReference; "
+            f'lastKnownFileType = {file_type(name)}; path = {quoted(name)}; sourceTree = "<group>"; }};\n'
         )
     out.append(
         f"{t}{ident('plist')} /* Info.plist */ = {{isa = PBXFileReference; "
@@ -164,6 +189,7 @@ def project() -> str:
     out.append("/* Begin PBXGroup section */\n")
     out.append(f"{t}{ident('group:main')} = {{\n{t}\tisa = PBXGroup;\n{t}\tchildren = (\n")
     out.append(f"{t}\t\t{ident('group:sources')} /* LoRaVoice */,\n")
+    out.append(f"{t}\t\t{ident('group:resources')} /* Resources */,\n")
     out.append(f"{t}\t\t{ident('plist')} /* Info.plist */,\n")
     out.append(f"{t}\t\t{ident('signing')} /* Signing.xcconfig */,\n")
     out.append(f"{t}\t\t{ident('group:products')} /* Products */,\n")
@@ -172,6 +198,10 @@ def project() -> str:
     for name in files:
         out.append(f"{t}\t\t{ident('file:' + name)} /* {name} */,\n")
     out.append(f'{t}\t);\n{t}\tname = LoRaVoice;\n{t}\tpath = Sources/LoRaVoice;\n{t}\tsourceTree = "<group>";\n{t}}};\n')
+    out.append(f"{t}{ident('group:resources')} /* Resources */ = {{\n{t}\tisa = PBXGroup;\n{t}\tchildren = (\n")
+    for name in resources:
+        out.append(f"{t}\t\t{ident('resource:' + name)} /* {name} */,\n")
+    out.append(f'{t}\t);\n{t}\tpath = Resources;\n{t}\tsourceTree = "<group>";\n{t}}};\n')
     out.append(f"{t}{ident('group:products')} /* Products */ = {{\n{t}\tisa = PBXGroup;\n{t}\tchildren = (\n")
     out.append(f"{t}\t\t{ident('app')} /* LoRaVoice.app */,\n")
     out.append(f'{t}\t);\n{t}\tname = Products;\n{t}\tsourceTree = "<group>";\n{t}}};\n')
@@ -218,8 +248,10 @@ def project() -> str:
 
     out.append("/* Begin PBXResourcesBuildPhase section */\n")
     out.append(f"{t}{ident('resources')} /* Resources */ = {{\n{t}\tisa = PBXResourcesBuildPhase;\n")
-    out.append(f"{t}\tbuildActionMask = 2147483647;\n{t}\tfiles = (\n{t}\t);\n")
-    out.append(f"{t}\trunOnlyForDeploymentPostprocessing = 0;\n{t}}};\n")
+    out.append(f"{t}\tbuildActionMask = 2147483647;\n{t}\tfiles = (\n")
+    for name in resources:
+        out.append(f"{t}\t\t{ident('bundle:' + name)} /* {name} in Resources */,\n")
+    out.append(f"{t}\t);\n{t}\trunOnlyForDeploymentPostprocessing = 0;\n{t}}};\n")
     out.append("/* End PBXResourcesBuildPhase section */\n\n")
 
     out.append("/* Begin PBXSourcesBuildPhase section */\n")

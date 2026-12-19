@@ -107,11 +107,18 @@ need the iPhone.
 
 | File | Contents |
 |---|---|
-| `AppModel.swift` | looking for radios, choosing one, connecting again, sending, and whom the user talks to |
+| `AppModel.swift` | looking for radios, trying one out and keeping it if it answers, connecting again, the channel, sending, whom the user talks to, and whether the setup is done |
 | `RadioLink.swift` | what the model needs from outside: a connection to a radio (`RadioLink`), settings that outlive the app (`SettingsStore`) and a call at a time (`Waker`) |
+| `TalkMode.swift` | what the talk button does, which follows from the radio, the microphone and what is being spoken |
+| `Feed.swift` | the conversation in the order it is shown, with the moment a voice arrived, and how much of a message a text fills |
 | `People.swift` | who is on the list of people, who can read a message for one node, how long ago a node was heard |
 | `Texts.swift` | the words of the app, the ones of the Android app; names from radios are cleaned here |
+| `Pictures.swift`, `PathData.swift` | the numbers of the pictures, the ones of the Android app and the website: the hills, the mark and the icons, and the reading of their outlines, arcs included |
 | `Models.swift` | the neutral voice of [`core/models.json`](../../core/models.json), which a test keeps the same |
+
+A radio becomes the radio of the app only after it has answered. While one is tried out, the radio
+that the app has is let go of, because a phone talks to one radio at a time; if the new one does not
+answer, the app goes back to the old one.
 
 Its tests play Bluetooth and the radio, in time that passes only when a test says so.
 

@@ -9,10 +9,25 @@ public struct FoundRadio: Equatable, Identifiable, Sendable {
     /// How strong its signal is, in dBm: nearer to 0 is stronger.
     public let signal: Int
 
+    /// What Bluetooth gives as the signal of a radio when it cannot tell.
+    public static let unknownSignal = 127
+
     public init(id: UUID, name: String?, signal: Int) {
         self.id = id
         self.name = name
         self.signal = signal
+    }
+
+    /// How well the radio is received, from 1 to 4, or 0 if the phone could not tell.
+    public var strength: Int {
+        if signal >= 0 {
+            return 0
+        } else if signal >= -65 {
+            return 4
+        } else if signal >= -75 {
+            return 3
+        }
+        return signal >= -85 ? 2 : 1
     }
 }
 
@@ -85,6 +100,12 @@ public struct SavedRadio: Equatable, Sendable {
 /// What the app remembers from one start to the next.
 public protocol SettingsStore: AnyObject {
     var radio: SavedRadio? { get set }
+
+    /// The channel of the radio to send and receive on. 0 until the user chooses another.
+    var channel: Int { get set }
+
+    /// The user has been through the setup.
+    var isOnboarded: Bool { get set }
 }
 
 /// Settings in the place that the phone gives every app for them.
@@ -111,6 +132,16 @@ public final class StoredSettings: SettingsStore {
                 defaults.removeObject(forKey: "radio.name")
             }
         }
+    }
+
+    public var channel: Int {
+        get { defaults.integer(forKey: "channel") }
+        set { defaults.set(newValue, forKey: "channel") }
+    }
+
+    public var isOnboarded: Bool {
+        get { defaults.bool(forKey: "onboarded") }
+        set { defaults.set(newValue, forKey: "onboarded") }
     }
 }
 

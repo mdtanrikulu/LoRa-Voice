@@ -59,60 +59,186 @@ final class TextsTests: XCTestCase {
 
     func testNamesFromRadiosAreCleanedAndNeverEmpty() {
         XCTAssertEqual(Texts.name(of: bob, id: bobId), "Bob")
+        XCTAssertEqual(Texts.ownName(of: bob), "Bob")
         XCTAssertEqual(Texts.name(of: nil, id: bobId), "!11111111")
+        XCTAssertNil(Texts.ownName(of: nil))
         XCTAssertEqual(Texts.name(of: RadioNode(id: bobId, name: nil), id: bobId), "!11111111")
         // Signs that turn the direction of writing around, or that are no writing at all.
         let odd = RadioNode(id: bobId, name: "Bo\u{202E}b\u{0007}")
         XCTAssertEqual(Texts.name(of: odd, id: bobId), DisplayText.clean("Bo\u{202E}b\u{0007}"))
         XCTAssertFalse(Texts.name(of: odd, id: bobId).unicodeScalars.contains("\u{202E}"))
         XCTAssertEqual(Texts.name(of: RadioNode(id: bobId, name: "\u{202E}"), id: bobId), "!11111111")
+        XCTAssertNil(Texts.ownName(of: RadioNode(id: bobId, name: "\u{202E}")))
+
+        // A sender whose voice is not known is shown by a letter.
+        XCTAssertEqual(Texts.letter(of: bob), "B")
+        XCTAssertEqual(Texts.letter(of: RadioNode(id: bobId, name: "  émile")), "É")
+        XCTAssertEqual(Texts.letter(of: RadioNode(id: bobId, name: "-7 of 9")), "7")
+        XCTAssertEqual(Texts.letter(of: RadioNode(id: bobId, name: "...")), "?")
+        XCTAssertEqual(Texts.letter(of: nil), "?")
 
         let id = UUID()
         XCTAssertEqual(Texts.name(of: SavedRadio(id: id, name: "Meshtastic_1a2b")), "Meshtastic_1a2b")
         XCTAssertEqual(Texts.name(of: SavedRadio(id: id, name: nil)), "Radio without a name")
-        XCTAssertEqual(Texts.name(of: nil as SavedRadio?), "Radio without a name")
+        XCTAssertEqual(Texts.name(of: nil as SavedRadio?), "No radio chosen")
+        XCTAssertEqual(Texts.name(of: FoundRadio(id: id, name: "Meshtastic_1a2b", signal: -50)), "Meshtastic_1a2b")
+        XCTAssertEqual(Texts.name(of: FoundRadio(id: id, name: " ", signal: -50)), "Radio without a name")
 
-        XCTAssertEqual(Texts.name(of: RadioChannel(index: 0, name: nil, isPrimary: true)), "Primary channel")
-        XCTAssertEqual(Texts.name(of: RadioChannel(index: 2, name: nil, isPrimary: false)), "Channel 2")
-        XCTAssertEqual(Texts.name(of: RadioChannel(index: 2, name: "friends", isPrimary: false)), "friends")
-        XCTAssertEqual(Texts.name(of: nil as RadioChannel?), "the channel")
+        XCTAssertEqual(Texts.channel(RadioChannel(index: 0, name: nil, isPrimary: true), index: 0), "Primary channel")
+        XCTAssertEqual(Texts.channel(RadioChannel(index: 2, name: nil, isPrimary: false), index: 2), "Channel 2")
+        XCTAssertEqual(Texts.channel(RadioChannel(index: 2, name: "friends", isPrimary: false), index: 2), "friends")
+        XCTAssertEqual(Texts.channel(RadioChannel(index: 2, name: "\u{202E}", isPrimary: false), index: 2), "Channel 2")
+        // Before the radio has told of its channels, the first one is taken for the primary one.
+        XCTAssertEqual(Texts.channel(nil, index: 0), "Primary channel")
+        XCTAssertEqual(Texts.channel(nil, index: 3), "Channel 3")
     }
 
     func testWhoHearsTheUserIsSaidInWords() {
-        let channel = RadioChannel(index: 0, name: nil, isPrimary: true)
+        let channel = "Primary channel"
         XCTAssertEqual(
             Texts.audience(target: nil, privacy: nil, channel: channel),
             "Everyone on Primary channel hears you."
         )
-        XCTAssertEqual(Texts.audience(target: bob, privacy: .encrypted, channel: channel), "Only Bob hears you.")
+        XCTAssertEqual(Texts.audience(target: "Bob", privacy: .encrypted, channel: channel), "Only Bob hears you.")
         XCTAssertEqual(
-            Texts.audience(target: bob, privacy: .open, channel: channel),
+            Texts.audience(target: "Bob", privacy: .open, channel: channel),
             "For Bob, but everyone on the channel can read it."
         )
         XCTAssertEqual(
-            Texts.audience(target: bob, privacy: .noKey, channel: channel),
+            Texts.audience(target: "Bob", privacy: .noKey, channel: channel),
             "Your radio does not know the key of Bob yet."
         )
     }
 
-    func testEveryStateOfAMessageAndOfTheRadioHasItsWords() {
+    func testEveryStateOfAMessageHasItsWords() {
         let states: [ChatMessage.DeliveryState] = [.sending, .received, .heard, .notConfirmed, .noKey, .notSent]
-        XCTAssertEqual(Set(states.map(Texts.delivery)).count, states.count)
-        XCTAssertEqual(Texts.delivery(.heard), "heard by another node")
+        XCTAssertEqual(Set(states.map { Texts.delivery($0).text }).count, states.count)
+        XCTAssertEqual(Texts.delivery(.heard).text, "heard by another node")
+        // Only what did not go out is bad news.
+        XCTAssertEqual(states.filter { Texts.delivery($0).isBad }, [.noKey, .notSent])
 
-        XCTAssertNil(Texts.status(.connected(localNode: annId, channels: []), bluetooth: .on))
-        XCTAssertEqual(Texts.status(.reconnecting, bluetooth: .unknown), "Connection to the radio lost. Trying again.")
-        XCTAssertNotNil(Texts.status(.failed(.unreachable), bluetooth: .on))
+        let heard = ChatMessage(id: 1, from: bobId, text: "hello", delivery: nil)
+        XCTAssertEqual(Texts.spoken(heard, canSpeak: true), "waiting to be spoken")
+        XCTAssertEqual(Texts.spoken(heard, canSpeak: false), "as text")
+        var spoken = heard
+        spoken.voice = .theirs
+        XCTAssertEqual(Texts.spoken(spoken, canSpeak: true), "in their voice")
+        spoken.voice = .neutral
+        XCTAssertEqual(Texts.spoken(spoken, canSpeak: true), "in a neutral voice")
+        spoken.isUnspoken = true
+        XCTAssertEqual(Texts.spoken(spoken, canSpeak: true), "not spoken")
+
+        XCTAssertEqual(Texts.voiceArrived(from: "Bob", bytes: 112), "Voice of Bob arrived, 112 bytes")
+    }
+
+    func testTheSizeOfATextIsCountedInBytes() {
+        XCTAssertEqual(Texts.bytes(0), "0 bytes")
+        XCTAssertEqual(Texts.bytes(1), "1 byte")
+        XCTAssertEqual(Texts.bytes(112), "112 bytes")
+
+        XCTAssertEqual(Texts.size(of: "").bytes, "0 of 200 bytes")
+        XCTAssertEqual(Texts.size(of: "hello").bytes, "5 of 200 bytes")
+        XCTAssertEqual(Texts.size(of: "hello").messages, "in this message")
+        // Letters outside the Latin alphabet take two to four bytes each.
+        XCTAssertEqual(Texts.size(of: "grüße").bytes, "7 of 200 bytes")
+        XCTAssertEqual(Texts.size(of: "你好").bytes, "6 of 200 bytes")
+        XCTAssertEqual(Texts.size(of: "😀").bytes, "4 of 200 bytes")
+        let full = String(repeating: "a", count: 200)
+        XCTAssertEqual(Texts.size(of: full).bytes, "200 of 200 bytes")
+        let long = String(repeating: "word ", count: 90)
+        XCTAssertEqual(Texts.size(of: long).bytes, "450 bytes")
+        XCTAssertEqual(Texts.size(of: long).messages, "in 3 messages")
+
+        // The bar under what is being said starts again with every message that the text fills.
+        XCTAssertEqual(Feed.share(ofMessage: 0), 0)
+        XCTAssertEqual(Feed.share(ofMessage: 50), 0.25)
+        XCTAssertEqual(Feed.share(ofMessage: 200), 1)
+        XCTAssertEqual(Feed.share(ofMessage: 250), 0.25)
+        XCTAssertEqual(Feed.share(ofMessage: 400), 1)
+    }
+
+    func testTheConnectionIsSaidInAFewWords() {
+        let connected = RadioState.connected(localNode: annId, channels: [])
+        func pill(_ radio: RadioState, _ bluetooth: BluetoothState = .on, hasRadio: Bool = true) -> String {
+            Texts.pill(radio: radio, bluetooth: bluetooth, hasRadio: hasRadio, channel: "friends")
+        }
+        XCTAssertEqual(pill(connected), "Connected, friends")
+        XCTAssertEqual(pill(.connecting), "Connecting")
+        XCTAssertEqual(pill(.disconnected, .unknown), "Connecting")
+        XCTAssertEqual(pill(.reconnecting), "Radio lost, trying again")
+        XCTAssertEqual(pill(.failed(.unreachable)), "Radio does not answer")
+        XCTAssertEqual(pill(.failed(.firmwareTooOld)), "Radio needs an update")
         // Without Bluetooth nothing else matters.
-        let off = Texts.status(.connected(localNode: annId, channels: []), bluetooth: .off)
-        XCTAssertEqual(off, "Bluetooth is off. This phone finds radios over Bluetooth.")
-        XCTAssertNotEqual(Texts.status(.connecting, bluetooth: .notAllowed), off)
-        XCTAssertNotEqual(Texts.status(.connecting, bluetooth: .missing), off)
+        XCTAssertEqual(pill(connected, .off), "Bluetooth is off")
+        XCTAssertEqual(pill(.connecting, .notAllowed), "Bluetooth is not allowed")
+        XCTAssertEqual(pill(.connecting, .missing), "No Bluetooth on this device")
+        // And without a radio not even that.
+        XCTAssertEqual(pill(.disconnected, .off, hasRadio: false), "Press to choose one")
 
-        XCTAssertEqual(Texts.signal(-60), "Strong signal")
-        XCTAssertEqual(Texts.signal(-61), "Good signal")
-        XCTAssertEqual(Texts.signal(-80), "Good signal")
-        XCTAssertEqual(Texts.signal(-81), "Weak signal")
+        XCTAssertNotEqual(Texts.problem(.firmwareTooOld), Texts.problem(.unreachable))
+        XCTAssertEqual(Texts.step(0), "Step 1 of 3: Radio")
+        XCTAssertEqual(Texts.step(2), "Step 3 of 3: Voice")
+    }
+
+    func testSignalStrengthIsShownInFourSteps() {
+        func strength(_ signal: Int) -> Int {
+            FoundRadio(id: UUID(), name: nil, signal: signal).strength
+        }
+        XCTAssertEqual(strength(-40), 4)
+        XCTAssertEqual(strength(-65), 4)
+        XCTAssertEqual(strength(-66), 3)
+        XCTAssertEqual(strength(-75), 3)
+        XCTAssertEqual(strength(-76), 2)
+        XCTAssertEqual(strength(-85), 2)
+        XCTAssertEqual(strength(-86), 1)
+        XCTAssertEqual(strength(-120), 1)
+        // Bluetooth says 127 when it could not measure.
+        XCTAssertEqual(strength(127), 0)
+        XCTAssertEqual(strength(0), 0)
+
+        XCTAssertEqual(Texts.signal(strength: 4), "Strong signal")
+        XCTAssertEqual(Texts.signal(strength: 3), "Good signal")
+        XCTAssertEqual(Texts.signal(strength: 2), "Weak signal")
+        XCTAssertEqual(Texts.signal(strength: 1), "Weak signal")
+        XCTAssertNil(Texts.signal(strength: 0))
+    }
+
+    func testAPersonIsDescribedByNumberTimeAndWay() {
+        let now: Int64 = 1_800_000_000_000 + 5 * 60_000
+        XCTAssertEqual(
+            Texts.detail(of: bob, privacy: .encrypted, nowMillis: now),
+            "!11111111, heard 5 minutes ago, over 1 other radio"
+        )
+        // The number is the name of a radio without one, and is not said twice.
+        let nameless = RadioNode(id: carolId, name: nil, lastHeard: 1_800_000_000, hops: 0)
+        XCTAssertEqual(
+            Texts.detail(of: nameless, privacy: .open, nowMillis: now),
+            "heard 5 minutes ago, in direct reach"
+        )
+        XCTAssertEqual(
+            Texts.detail(of: nameless, privacy: .noKey, nowMillis: now),
+            "heard 5 minutes ago, in direct reach\n"
+                + "Your radio does not know its key yet, so nothing can be sent to it alone."
+        )
+        XCTAssertEqual(
+            Texts.detail(of: RadioNode(id: carolId, name: nil), privacy: .noKey, nowMillis: now),
+            "Your radio does not know its key yet, so nothing can be sent to it alone."
+        )
+        XCTAssertEqual(Texts.detail(of: RadioNode(id: carolId, name: nil), privacy: .encrypted, nowMillis: now), "")
+    }
+
+    func testTheButtonSaysWhatItDoes() {
+        let modes: [TalkMode] = [.waiting, .noMicrophone, .idle, .answer, .held, .handsFree]
+        XCTAssertEqual(Set(modes.map(Texts.talkTitle)).count, modes.count)
+        XCTAssertEqual(Texts.talkTitle(.idle), "Hold to talk")
+        XCTAssertEqual(Texts.talkHint(.idle, audience: "Only Bob hears you.", speaker: nil), "Only Bob hears you.")
+        XCTAssertEqual(
+            Texts.talkHint(.answer, audience: "Only Bob hears you.", speaker: "Carol"),
+            "Carol is speaking. Holding cuts in."
+        )
+        for mode in modes where mode != .idle {
+            XCTAssertNotEqual(Texts.talkHint(mode, audience: "x", speaker: "y"), "x", "\(mode)")
+        }
     }
 
     func testTheNeutralVoiceIsTheOneOfTheModelRegistry() throws {
@@ -141,6 +267,13 @@ final class TextsTests: XCTestCase {
         XCTAssertEqual(StoredSettings(defaults).radio, SavedRadio(id: id, name: nil))
         StoredSettings(defaults).radio = nil
         XCTAssertNil(StoredSettings(defaults).radio)
+
+        XCTAssertEqual(StoredSettings(defaults).channel, 0)
+        XCTAssertFalse(StoredSettings(defaults).isOnboarded)
+        StoredSettings(defaults).channel = 3
+        StoredSettings(defaults).isOnboarded = true
+        XCTAssertEqual(StoredSettings(defaults).channel, 3)
+        XCTAssertTrue(StoredSettings(defaults).isOnboarded)
     }
 
     func testTheWakerCallsOnceAtItsTimeAndOnlyTheLastCallCounts() {
