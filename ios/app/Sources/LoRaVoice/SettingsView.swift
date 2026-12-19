@@ -1,7 +1,7 @@
 import LoRaVoiceModel
 import SwiftUI
 
-/// The radio, the channel, and what this app is.
+/// The radio, the channel, the models, and what this app is.
 struct SettingsView: View {
     @ObservedObject var screen: Screen
     let onRadio: () -> Void
@@ -33,11 +33,16 @@ struct SettingsView: View {
                 }
             }
 
+            SectionTitle("Models")
+            LanguageRow(screen: screen)
+            ModelsBlock(screen: screen, canDelete: true)
+            ModelsButtons(screen: screen)
+
             SectionTitle("About")
             Text("Version \(version)").lettering(.body, palette.ink)
             Text(
-                "This version for iPhone sends and shows messages as text. "
-                    + "Listening, speaking and your own voice are still to come."
+                "This version for iPhone hears what you say and sends it as text, and shows messages as text. "
+                    + "Speaking and your own voice are still to come."
             )
             .lettering(.small, palette.quiet)
             Text("Free software under the GNU General Public License, version 3 or later.")

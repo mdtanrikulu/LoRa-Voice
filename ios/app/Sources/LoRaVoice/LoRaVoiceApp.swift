@@ -1,3 +1,4 @@
+import LoRaVoiceModel
 import SwiftUI
 
 @main
@@ -13,8 +14,9 @@ struct LoRaVoiceApp: App {
 
 /// The screens that are opened on top of the first one.
 private enum Route: Hashable {
-    /// The radio as a step of the setup.
+    /// The radio and the models as steps of the setup.
     case setupRadio
+    case setupModels
     case people
     case settings
     /// Another radio, later.
@@ -27,6 +29,7 @@ struct RootView: View {
     @ObservedObject var screen: Screen
     @State private var path: [Route] = []
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         let palette = colorScheme == .dark ? Palette.night : Palette.day
@@ -40,21 +43,31 @@ struct RootView: View {
         }
         .environment(\.palette, palette)
         .tint(palette.main)
+        .onChange(of: scenePhase) { phase in
+            // Another app is on the screen, or this one again. A look at the notifications is neither.
+            if phase != .inactive {
+                screen.model.setOnScreen(phase == .active)
+            }
+        }
     }
 
     @ViewBuilder private var start: some View {
         if screen.model.isOnboarded {
             TalkView(screen: screen, onRadio: { go(.radio) }, onPeople: { go(.people) }, onSettings: { go(.settings) })
         } else {
-            WelcomeView { go(.setupRadio) }
+            WelcomeView(models: Texts.welcomeModels(bytes: screen.model.hearing?.model.size ?? 0)) {
+                go(.setupRadio)
+            }
         }
     }
 
     @ViewBuilder private func destination(_ route: Route) -> some View {
         switch route {
         case .setupRadio:
-            // The models and the voice are not in the iPhone app yet, so the radio is the last step.
-            RadioView(screen: screen, isSetup: true, onDone: finishSetup, onLeave: finishSetup)
+            RadioView(screen: screen, isSetup: true, onDone: { go(.setupModels) }, onLeave: { go(.setupModels) })
+        case .setupModels:
+            // The voice is not in the iPhone app yet, so the models are the last step.
+            ModelsView(screen: screen, onContinue: finishSetup)
         case .radio:
             RadioView(screen: screen, isSetup: false, onDone: goBack, onLeave: goBack)
         case .people:

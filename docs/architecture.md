@@ -27,10 +27,10 @@ honest: two independent implementations have to agree with the same test files.
 
 `ios/core/` is the protocol once more, in Swift and tested with the same files, and the
 node of the Android app as a state machine. It also has a client for Meshtastic radios
-of its own, since Meshtastic's libraries do not cover Swift, and a model of what the
-screens show. `ios/app/` adds Bluetooth and the screens, which follow the design of the
-Android app and are so far for text only
-([decision 9](decisions/0009-iphone-app-in-swift.md)).
+of its own, since Meshtastic's libraries do not cover Swift, the handling of model
+files, and a model of what the screens show. `ios/app/` adds Bluetooth, the microphone,
+Moonshine and the screens, which follow the design of the Android app. It listens and
+does not speak yet ([decision 9](decisions/0009-iphone-app-in-swift.md)).
 
 `demo/` is a web page with its own small implementation of the protocol, tested with the
 same files. Its radio is simulated and its speech was made beforehand with `native/`.

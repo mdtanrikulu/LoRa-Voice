@@ -16,7 +16,7 @@ struct TalkView: View {
     var body: some View {
         VStack(spacing: 0) {
             TalkHeader(screen: screen, onRadio: onRadio, onPeople: onPeople, onSettings: onSettings)
-            Conversation(screen: screen, isTyping: isTyping, onRadio: onRadio)
+            Conversation(screen: screen, isTyping: isTyping, onRadio: onRadio, onSettings: onSettings)
             if let target = screen.model.target {
                 Alone(screen: screen, target: target)
                     .padding(.bottom, 12)
@@ -137,7 +137,8 @@ private struct Console: View {
                 RoundButton(icon: .keyboard, label: "Type a message", isEnabled: model.isConnected, action: onType)
                 TalkButton(
                     mode: mode, size: 156, title: title,
-                    onHold: { model.setTalking($0) }, onHandsFree: { model.setHandsFree($0) }, onType: onType
+                    onHold: { model.setTalking($0) }, onHandsFree: { model.setHandsFree($0) },
+                    onAllow: { screen.allowMicrophone() }
                 )
                 RoundButton(
                     icon: isLocked ? .lock : .lockOpen,

@@ -21,6 +21,10 @@ let package = Package(
             targets: ["LoRaVoiceNode"]
         ),
         .library(
+            name: "LoRaVoiceListening",
+            targets: ["LoRaVoiceListening"]
+        ),
+        .library(
             name: "LoRaVoiceModel",
             targets: ["LoRaVoiceModel"]
         ),
@@ -54,6 +58,15 @@ let package = Package(
         .testTarget(
             name: "LoRaVoiceNodeTests",
             dependencies: ["LoRaVoiceNode", "LoRaVoiceRadio", "LoRaVoiceProtocol"]
+        ),
+        // What goes on between the microphone and the recogniser of speech, without either.
+        .target(
+            name: "LoRaVoiceListening",
+            dependencies: ["LoRaVoiceNode"]
+        ),
+        .testTarget(
+            name: "LoRaVoiceListeningTests",
+            dependencies: ["LoRaVoiceListening", "LoRaVoiceNode"]
         ),
         // What the screens of the app show, without the screens.
         .target(

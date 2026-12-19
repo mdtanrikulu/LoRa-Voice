@@ -6,7 +6,7 @@ public enum TalkMode: Equatable, Sendable {
     /// The radio is not connected, so what is said would go nowhere.
     case waiting
 
-    /// This phone does not listen. The button leads to the keyboard.
+    /// The app may not use the microphone. The button asks for it.
     case noMicrophone
 
     case idle

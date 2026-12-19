@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		218E056DEDF5F9E71234486E /* Drawings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79F465E4A00C711AB408A436 /* Drawings.swift */; };
+		331E258316422E89E1B50C6B /* PhoneModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA413E2AA1E1B0E63B250D98 /* PhoneModels.swift */; };
 		36CAF11F1784F8EE38F6BF9D /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FEB7269E90637A237E63142 /* Components.swift */; };
 		38FEB82B6401593C7BFFDD55 /* Screen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CCFC3F92CE3C198D3DD928D /* Screen.swift */; };
 		390B15BFA811EBC34FD60744 /* LoRaVoiceRadio in Frameworks */ = {isa = PBXBuildFile; productRef = 0062389D8659A17ABEE6BE3F /* LoRaVoiceRadio */; };
@@ -15,8 +16,12 @@
 		41767EBF04436485EDB4CF68 /* BluetoothLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = D180DA899CE422038288F568 /* BluetoothLink.swift */; };
 		42720071811C77A077F5DB91 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A22FE7CD4C63B0C9BD31BD3E /* WelcomeView.swift */; };
 		52CBC3445D2E89A7B6BB422E /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A312E2FE020DF9C06FCF1867 /* Theme.swift */; };
+		5850B2D1D6BA33F222A5977F /* hearing-models.json in Resources */ = {isa = PBXBuildFile; fileRef = 45F8D4FF76FE6C0975E3588C /* hearing-models.json */; };
 		6D6161C21013A472FB784B97 /* LoRaVoiceNode in Frameworks */ = {isa = PBXBuildFile; productRef = 3004E2706401C1ABDCA9815D /* LoRaVoiceNode */; };
+		7F97A7B70115C0F6CD677225 /* MoonshineVoice in Frameworks */ = {isa = PBXBuildFile; productRef = 713965FFD0B980C710530670 /* MoonshineVoice */; };
+		8396D700A499DE38F119367B /* ModelsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC1DD0ABA5AA4BA394660AA2 /* ModelsView.swift */; };
 		8450892DCC154BD9D6528A8A /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7F43176C6641D3AEFEBF72C /* SettingsView.swift */; };
+		998745A8EED28659D71BB4A6 /* MoonshineRecognizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3260E793EF3F89ACBCE7EB5 /* MoonshineRecognizer.swift */; };
 		9BC6A5164A213E3F8670D83D /* RadioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 887EB14E6C4FECEB2DA2D658 /* RadioView.swift */; };
 		9F2F5E60B87EB7D5473B2146 /* PeopleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D496E76682E9A66270C7F0EF /* PeopleView.swift */; };
 		B2067A8959D7F02A4274D9E2 /* Conversation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0399C7491D5F8910D40AA769 /* Conversation.swift */; };
@@ -26,6 +31,9 @@
 		C160C8A03AC0392357BE45D5 /* LoRaVoiceProtocol in Frameworks */ = {isa = PBXBuildFile; productRef = B6A9D646BAD537139DD214CD /* LoRaVoiceProtocol */; };
 		C6665B88A2A7F51AE72662F7 /* SwipeBack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A694C9C535A44270F870E45 /* SwipeBack.swift */; };
 		CCAFC50089A1DED545145713 /* TalkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29E08624D0688E422AC8CCE2 /* TalkView.swift */; };
+		DA2219071C791E34BE79A419 /* PhoneEar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FC81D8D6648BF04BB21B48D /* PhoneEar.swift */; };
+		DF73318F8C4226F33528A17C /* Microphone.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0A27C5AF4CEEDE12A5F63B5 /* Microphone.swift */; };
+		ECB5F422CB8952383491752F /* LoRaVoiceListening in Frameworks */ = {isa = PBXBuildFile; productRef = 4F8D6DD3C43342D24A6E0DBA /* LoRaVoiceListening */; };
 		F1158B351A299C96CB6C2461 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F67C9863F4927B13A38F5A63 /* Assets.xcassets */; };
 		F86E50EC31FA6D2970AC4E18 /* TalkButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77B93DB0EC058E6F1A420C7 /* TalkButton.swift */; };
 		FAFCEBCF713916EEE93A85E1 /* Overpass-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 268186CD9B9F91BC5B8C5949 /* Overpass-OFL.txt */; };
@@ -40,17 +48,23 @@
 		2BD632E216EFBEE9C4A05242 /* LoRaVoiceApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoRaVoiceApp.swift; sourceTree = "<group>"; };
 		3A3F20882EFEE52BF230355F /* LoRaVoice.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LoRaVoice.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		3BBE954429F40A7882253F5B /* Overpass.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Overpass.ttf; sourceTree = "<group>"; };
+		45F8D4FF76FE6C0975E3588C /* hearing-models.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "hearing-models.json"; sourceTree = "<group>"; };
 		4C9FF652F3A839F7A1B33C70 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		6FC81D8D6648BF04BB21B48D /* PhoneEar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneEar.swift; sourceTree = "<group>"; };
 		79F465E4A00C711AB408A436 /* Drawings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Drawings.swift; sourceTree = "<group>"; };
 		887EB14E6C4FECEB2DA2D658 /* RadioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioView.swift; sourceTree = "<group>"; };
 		9A694C9C535A44270F870E45 /* SwipeBack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeBack.swift; sourceTree = "<group>"; };
 		A22FE7CD4C63B0C9BD31BD3E /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
 		A312E2FE020DF9C06FCF1867 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		B0A27C5AF4CEEDE12A5F63B5 /* Microphone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Microphone.swift; sourceTree = "<group>"; };
+		BC1DD0ABA5AA4BA394660AA2 /* ModelsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelsView.swift; sourceTree = "<group>"; };
 		C77B93DB0EC058E6F1A420C7 /* TalkButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TalkButton.swift; sourceTree = "<group>"; };
 		C7F43176C6641D3AEFEBF72C /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		CC18FC9775E165B1F4C91576 /* OverpassMono.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = OverpassMono.ttf; sourceTree = "<group>"; };
 		D180DA899CE422038288F568 /* BluetoothLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothLink.swift; sourceTree = "<group>"; };
 		D496E76682E9A66270C7F0EF /* PeopleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeopleView.swift; sourceTree = "<group>"; };
+		DA413E2AA1E1B0E63B250D98 /* PhoneModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneModels.swift; sourceTree = "<group>"; };
+		E3260E793EF3F89ACBCE7EB5 /* MoonshineRecognizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoonshineRecognizer.swift; sourceTree = "<group>"; };
 		F67C9863F4927B13A38F5A63 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F81009E1FED857D7C722CA5D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -61,9 +75,11 @@
 			buildActionMask = 2147483647;
 			files = (
 				B5CD12138AB9FEF2F77C7F69 /* LoRaVoiceModel in Frameworks */,
+				ECB5F422CB8952383491752F /* LoRaVoiceListening in Frameworks */,
 				6D6161C21013A472FB784B97 /* LoRaVoiceNode in Frameworks */,
 				390B15BFA811EBC34FD60744 /* LoRaVoiceRadio in Frameworks */,
 				C160C8A03AC0392357BE45D5 /* LoRaVoiceProtocol in Frameworks */,
+				7F97A7B70115C0F6CD677225 /* MoonshineVoice in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -77,6 +93,7 @@
 				268186CD9B9F91BC5B8C5949 /* Overpass-OFL.txt */,
 				3BBE954429F40A7882253F5B /* Overpass.ttf */,
 				CC18FC9775E165B1F4C91576 /* OverpassMono.ttf */,
+				45F8D4FF76FE6C0975E3588C /* hearing-models.json */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -89,7 +106,12 @@
 				0399C7491D5F8910D40AA769 /* Conversation.swift */,
 				79F465E4A00C711AB408A436 /* Drawings.swift */,
 				2BD632E216EFBEE9C4A05242 /* LoRaVoiceApp.swift */,
+				B0A27C5AF4CEEDE12A5F63B5 /* Microphone.swift */,
+				BC1DD0ABA5AA4BA394660AA2 /* ModelsView.swift */,
+				E3260E793EF3F89ACBCE7EB5 /* MoonshineRecognizer.swift */,
 				D496E76682E9A66270C7F0EF /* PeopleView.swift */,
+				6FC81D8D6648BF04BB21B48D /* PhoneEar.swift */,
+				DA413E2AA1E1B0E63B250D98 /* PhoneModels.swift */,
 				887EB14E6C4FECEB2DA2D658 /* RadioView.swift */,
 				0CCFC3F92CE3C198D3DD928D /* Screen.swift */,
 				C7F43176C6641D3AEFEBF72C /* SettingsView.swift */,
@@ -140,9 +162,11 @@
 			name = LoRaVoice;
 			packageProductDependencies = (
 				CA9CFD35B153EFF6FA6D6E1B /* LoRaVoiceModel */,
+				4F8D6DD3C43342D24A6E0DBA /* LoRaVoiceListening */,
 				3004E2706401C1ABDCA9815D /* LoRaVoiceNode */,
 				0062389D8659A17ABEE6BE3F /* LoRaVoiceRadio */,
 				B6A9D646BAD537139DD214CD /* LoRaVoiceProtocol */,
+				713965FFD0B980C710530670 /* MoonshineVoice */,
 			);
 			productName = LoRaVoice;
 			productReference = 3A3F20882EFEE52BF230355F /* LoRaVoice.app */;
@@ -174,6 +198,7 @@
 			mainGroup = 763B53F126C9312976740BFA;
 			packageReferences = (
 				D9754D9207A2EC6E5E310995 /* XCLocalSwiftPackageReference "../core" */,
+				776FF6EFD9413D0F785AF213 /* XCRemoteSwiftPackageReference "moonshine-swift" */,
 			);
 			productRefGroup = 90165C66FCBDCEA1EDB4496E /* Products */;
 			projectDirPath = "";
@@ -193,6 +218,7 @@
 				FAFCEBCF713916EEE93A85E1 /* Overpass-OFL.txt in Resources */,
 				B7C3183DF68DFA9316B7AB88 /* Overpass.ttf in Resources */,
 				BB06AAA67F9EE4A9BD4829FC /* OverpassMono.ttf in Resources */,
+				5850B2D1D6BA33F222A5977F /* hearing-models.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -208,7 +234,12 @@
 				B2067A8959D7F02A4274D9E2 /* Conversation.swift in Sources */,
 				218E056DEDF5F9E71234486E /* Drawings.swift in Sources */,
 				3A2C14497816F7D3C78EF80C /* LoRaVoiceApp.swift in Sources */,
+				DF73318F8C4226F33528A17C /* Microphone.swift in Sources */,
+				8396D700A499DE38F119367B /* ModelsView.swift in Sources */,
+				998745A8EED28659D71BB4A6 /* MoonshineRecognizer.swift in Sources */,
 				9F2F5E60B87EB7D5473B2146 /* PeopleView.swift in Sources */,
+				DA2219071C791E34BE79A419 /* PhoneEar.swift in Sources */,
+				331E258316422E89E1B50C6B /* PhoneModels.swift in Sources */,
 				9BC6A5164A213E3F8670D83D /* RadioView.swift in Sources */,
 				38FEB82B6401593C7BFFDD55 /* Screen.swift in Sources */,
 				8450892DCC154BD9D6528A8A /* SettingsView.swift in Sources */,
@@ -391,6 +422,17 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		776FF6EFD9413D0F785AF213 /* XCRemoteSwiftPackageReference "moonshine-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/moonshine-ai/moonshine-swift";
+			requirement = {
+				kind = exactVersion;
+				version = 0.1.6;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		0062389D8659A17ABEE6BE3F /* LoRaVoiceRadio */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -399,6 +441,15 @@
 		3004E2706401C1ABDCA9815D /* LoRaVoiceNode */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = LoRaVoiceNode;
+		};
+		4F8D6DD3C43342D24A6E0DBA /* LoRaVoiceListening */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LoRaVoiceListening;
+		};
+		713965FFD0B980C710530670 /* MoonshineVoice */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 776FF6EFD9413D0F785AF213 /* XCRemoteSwiftPackageReference "moonshine-swift" */;
+			productName = MoonshineVoice;
 		};
 		B6A9D646BAD537139DD214CD /* LoRaVoiceProtocol */ = {
 			isa = XCSwiftPackageProductDependency;

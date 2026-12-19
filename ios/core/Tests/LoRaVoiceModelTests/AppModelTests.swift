@@ -534,22 +534,32 @@ final class AppModelTests: XCTestCase {
 
     // MARK: The talk button
 
-    func testTheButtonWaitsForTheRadioAndThenLeadsToTheKeyboard() {
-        let desk = Desk()
+    func testTheButtonWaitsForTheRadioAndThenAsksForTheMicrophone() {
+        let desk = Desk(microphone: .notAsked)
         XCTAssertEqual(desk.model.talkMode, .waiting)
         desk.connect()
-        // This version does not listen.
+        XCTAssertEqual(desk.model.microphone, .notAsked)
         XCTAssertFalse(desk.model.canListen)
         XCTAssertFalse(desk.model.canSpeak)
         XCTAssertEqual(desk.model.talkMode, .noMicrophone)
-        // Holding the button of a phone that does not listen is not listening.
-        desk.model.setTalking(true)
-        XCTAssertFalse(desk.model.sound.isListening)
-        desk.model.setTalking(false)
-        desk.model.setHandsFree(true)
-        XCTAssertFalse(desk.model.sound.isListening)
-        desk.model.setHandsFree(false)
-        XCTAssertEqual(desk.model.talk, TalkState())
+        // Nothing is asked of the microphone or of the speech recognition before the user allows it.
+        XCTAssertEqual(desk.ear.asked, [])
+        XCTAssertNil(desk.model.sound.problem)
+
+        desk.model.allowMicrophone()
+        XCTAssertEqual(desk.ear.asked, [.access])
+        desk.ear.clear()
+        let before = desk.changes
+        desk.ear.answer(.allowed)
+        XCTAssertGreaterThan(desk.changes, before)
+        XCTAssertTrue(desk.model.canListen)
+        XCTAssertEqual(desk.model.talkMode, .idle)
+        // The speech recognition is loaded at once, so that the microphone can go on without a wait.
+        let directory = desk.shelf.directory(of: Desk.hearing[0])
+        XCTAssertEqual(desk.ear.asked, [.listen("hearing-en", directory, microphoneWanted: false)])
+        // The user is asked once.
+        desk.model.allowMicrophone()
+        XCTAssertEqual(desk.ear.asked.count, 1)
 
         desk.feed(desk.text("hello", from: bobId))
         desk.model.speakAgain(desk.model.messages[0].id)
@@ -557,6 +567,370 @@ final class AppModelTests: XCTestCase {
         XCTAssertTrue(desk.model.voices.isEmpty)
         desk.link.report?(.down)
         XCTAssertEqual(desk.model.talkMode, .waiting)
+    }
+
+    func testAUserWhoRefusesTheMicrophoneCanStillType() {
+        let desk = Desk(microphone: .notAsked)
+        desk.connect()
+        desk.model.allowMicrophone()
+        desk.ear.answer(.refused)
+        XCTAssertEqual(desk.model.microphone, .refused)
+        XCTAssertEqual(desk.model.talkMode, .noMicrophone)
+        // The phone does not ask twice, so neither does the app.
+        desk.ear.clear()
+        desk.model.allowMicrophone()
+        XCTAssertEqual(desk.ear.asked, [])
+        desk.link.clear()
+        desk.model.send("typed")
+        XCTAssertEqual(desk.link.packets.first?.decoded?.payload, Array("typed".utf8))
+
+        // An app that starts after the user said no knows it without asking.
+        let later = Desk(microphone: .refused)
+        later.connect()
+        XCTAssertEqual(later.model.talkMode, .noMicrophone)
+        XCTAssertEqual(later.ear.asked, [])
+    }
+
+    // MARK: Listening
+
+    func testWhatTheUserSaysWhileTheyHoldTheButtonIsSent() {
+        let desk = Desk()
+        desk.connect()
+        let directory = desk.shelf.directory(of: Desk.hearing[0])
+        XCTAssertEqual(desk.ear.asked, [.listen("hearing-en", directory, microphoneWanted: false)])
+        XCTAssertEqual(desk.model.talkMode, .idle)
+        desk.ear.clear()
+        desk.link.clear()
+
+        desk.model.setTalking(true)
+        XCTAssertEqual(desk.ear.asked, [.wantMicrophone(true)])
+        XCTAssertEqual(desk.model.talkMode, .held)
+        // The microphone is on when the ear says so, and not before.
+        XCTAssertFalse(desk.model.sound.isListening)
+        desk.ear.report?(.microphone(isOn: true))
+        XCTAssertTrue(desk.model.sound.isListening)
+        desk.ear.report?(.heard(.partial("hello ov")))
+        XCTAssertEqual(desk.model.sound.heard, "hello ov")
+        XCTAssertEqual(desk.link.packets.count, 0)
+
+        desk.model.setTalking(false)
+        XCTAssertEqual(desk.ear.asked, [.wantMicrophone(true), .wantMicrophone(false)])
+        desk.ear.report?(.heard(.final("hello over the hills")))
+        desk.ear.report?(.microphone(isOn: false))
+        XCTAssertNil(desk.model.sound.heard)
+        XCTAssertFalse(desk.model.sound.isListening)
+        XCTAssertEqual(desk.link.packets.first?.decoded?.payload, Array("hello over the hills".utf8))
+        XCTAssertEqual(desk.model.messages.map(\.text), ["hello over the hills"])
+        XCTAssertEqual(desk.model.talkMode, .idle)
+
+        // With the microphone locked on, the button is not needed.
+        desk.model.setHandsFree(true)
+        XCTAssertEqual(desk.ear.asked.last, .wantMicrophone(true))
+        XCTAssertEqual(desk.model.talkMode, .handsFree)
+        desk.model.setHandsFree(false)
+        XCTAssertEqual(desk.ear.asked.last, .wantMicrophone(false))
+    }
+
+    func testTheMicrophoneIsOffWhileTheAppIsNotOnTheScreen() {
+        let desk = Desk()
+        desk.connect()
+        desk.model.setHandsFree(true)
+        desk.ear.report?(.microphone(isOn: true))
+        desk.ear.clear()
+
+        desk.model.setOnScreen(false)
+        XCTAssertEqual(desk.ear.asked, [.wantMicrophone(false)])
+        desk.ear.report?(.microphone(isOn: false))
+        XCTAssertFalse(desk.model.sound.isListening)
+        // The lock stays, so the microphone is back with the app.
+        XCTAssertEqual(desk.model.talkMode, .handsFree)
+        desk.model.setOnScreen(true)
+        XCTAssertEqual(desk.ear.asked, [.wantMicrophone(false), .wantMicrophone(true)])
+        // Coming back twice asks for nothing twice.
+        desk.model.setOnScreen(true)
+        XCTAssertEqual(desk.ear.asked.count, 2)
+    }
+
+    func testTheEarIsAskedOnceAndForTheModelOfTheLanguage() {
+        let settings = FakeSettings()
+        settings.language = "de"
+        let desk = Desk(settings: settings, installed: ["en", "de"])
+        desk.connect()
+        desk.feed(desk.text("hello", from: bobId))
+        desk.model.send("and back")
+        let directory = desk.shelf.directory(of: Desk.hearing[1])
+        XCTAssertEqual(desk.ear.asked, [.listen("hearing-de", directory, microphoneWanted: false)])
+    }
+
+    func testWithoutTheModelOfTheLanguageTheAppSaysSoAndLooksAgain() {
+        let desk = Desk(installed: ["de"])
+        desk.connect()
+        // The ear is not bothered with a model that is not there.
+        XCTAssertEqual(desk.ear.asked, [])
+        XCTAssertEqual(desk.model.sound.problem, .hearingModelMissing)
+        XCTAssertFalse(desk.model.hasModels)
+        XCTAssertEqual(desk.model.talkMode, .idle)
+        desk.waker.advance(by: 3 * VoiceNode.retryListening)
+        XCTAssertEqual(desk.ear.asked, [])
+        XCTAssertEqual(desk.model.sound.problem, .hearingModelMissing)
+
+        // The model arrives. The screen stops asking for it at once, and the ear listens a moment later.
+        desk.shelf.installed.insert("hearing-en")
+        desk.shelf.report?(.idle)
+        XCTAssertTrue(desk.model.hasModels)
+        XCTAssertNil(desk.model.sound.problem)
+        // Nothing but the station has the ear listen.
+        desk.ear.answer(.allowed)
+        XCTAssertEqual(desk.ear.asked, [])
+        desk.waker.advance(by: VoiceNode.retryListening)
+        let directory = desk.shelf.directory(of: Desk.hearing[0])
+        XCTAssertEqual(desk.ear.asked, [.listen("hearing-en", directory, microphoneWanted: false)])
+    }
+
+    func testAnEarThatFailsIsAskedAgainAfterAWhile() {
+        let desk = Desk()
+        desk.connect()
+        desk.model.setHandsFree(true)
+        desk.ear.report?(.microphone(isOn: true))
+        desk.ear.report?(.heard(.partial("hel")))
+        desk.ear.clear()
+        desk.link.clear()
+
+        desk.ear.report?(.failed)
+        XCTAssertEqual(desk.model.sound.problem, .listeningFailed)
+        XCTAssertFalse(desk.model.sound.isListening)
+        XCTAssertNil(desk.model.sound.heard)
+        // An ear that failed has stopped, and what it still says is from before.
+        desk.ear.report?(.heard(.final("hello")))
+        desk.ear.report?(.microphone(isOn: true))
+        desk.ear.report?(.failed)
+        XCTAssertEqual(desk.link.packets.count, 0)
+        XCTAssertFalse(desk.model.sound.isListening)
+        XCTAssertEqual(desk.ear.asked, [])
+
+        desk.waker.advance(by: VoiceNode.retryListening - 1)
+        XCTAssertEqual(desk.ear.asked, [])
+        desk.waker.advance(by: 1)
+        // The microphone is still locked on, so the ear begins with it.
+        let directory = desk.shelf.directory(of: Desk.hearing[0])
+        XCTAssertEqual(desk.ear.asked, [.listen("hearing-en", directory, microphoneWanted: true)])
+        desk.ear.report?(.microphone(isOn: true))
+        XCTAssertNil(desk.model.sound.problem)
+        XCTAssertTrue(desk.model.sound.isListening)
+    }
+
+    func testAnEarThatWasNotAskedIsNotBelieved() {
+        // The station wants to listen, and the user has not allowed the microphone yet.
+        let desk = Desk(microphone: .notAsked)
+        desk.connect()
+        desk.link.clear()
+        desk.ear.report?(.microphone(isOn: true))
+        desk.ear.report?(.heard(.final("hello")))
+        desk.ear.report?(.failed)
+        XCTAssertFalse(desk.model.sound.isListening)
+        XCTAssertEqual(desk.link.packets.count, 0)
+        XCTAssertNil(desk.model.sound.problem)
+        // The microphone is not switched on behind the back of somebody who was not asked.
+        desk.model.setHandsFree(true)
+        XCTAssertEqual(desk.ear.asked, [])
+        // What the station wanted still stands, the microphone included.
+        desk.ear.answer(.allowed)
+        let directory = desk.shelf.directory(of: Desk.hearing[0])
+        XCTAssertEqual(desk.ear.asked, [.listen("hearing-en", directory, microphoneWanted: true)])
+    }
+
+    func testTheEarIsAskedOnlyWhenTheStationWantsIt() {
+        let desk = Desk()
+        desk.connect()
+        desk.model.setHandsFree(true)
+        desk.ear.report?(.microphone(isOn: true))
+        desk.ear.clear()
+        // It listens already. Being allowed once more changes nothing.
+        desk.ear.answer(.allowed)
+        XCTAssertEqual(desk.ear.asked, [])
+
+        // After a failure the station waits before it asks again, and so does the app.
+        desk.ear.report?(.failed)
+        desk.ear.answer(.allowed)
+        XCTAssertEqual(desk.ear.asked, [])
+        // Meanwhile the user unlocks the microphone. The ear hears of it when it is asked again.
+        desk.model.setHandsFree(false)
+        XCTAssertEqual(desk.ear.asked, [])
+        desk.waker.advance(by: VoiceNode.retryListening)
+        let directory = desk.shelf.directory(of: Desk.hearing[0])
+        XCTAssertEqual(desk.ear.asked, [.listen("hearing-en", directory, microphoneWanted: false)])
+    }
+
+    func testWhatTheStationWantedIsDoneOnceTheMicrophoneIsAllowed() {
+        // The model is missing as well: the user is told when they have allowed the microphone, not before.
+        let desk = Desk(microphone: .notAsked, installed: [])
+        desk.connect()
+        desk.waker.advance(by: 3 * VoiceNode.retryListening)
+        XCTAssertNil(desk.model.sound.problem)
+        desk.ear.answer(.allowed)
+        XCTAssertEqual(desk.model.sound.problem, .hearingModelMissing)
+        XCTAssertEqual(desk.ear.asked, [])
+    }
+
+    // MARK: The language and the models
+
+    func testTheLanguageBeginsAsThatOfThePhoneAndIsKept() {
+        XCTAssertEqual(Desk().model.language, "en")
+        XCTAssertEqual(Desk(phoneLanguages: ["fr-FR", "de-CH", "en-GB"]).model.language, "de")
+        XCTAssertEqual(Desk(phoneLanguages: ["ja"]).model.language, "ja")
+        XCTAssertEqual(Desk(phoneLanguages: ["fr-FR"]).model.language, "en")
+        // What the user chose counts for more than the phone, unless the app has no model for it any more.
+        let settings = FakeSettings()
+        settings.language = "ja"
+        XCTAssertEqual(Desk(settings: settings, phoneLanguages: ["de"]).model.language, "ja")
+        settings.language = "xx"
+        XCTAssertEqual(Desk(settings: settings, phoneLanguages: ["de"]).model.language, "de")
+
+        let desk = Desk(installed: ["en", "ja"])
+        XCTAssertEqual(desk.model.hearingModels.map(\.language), ["en", "de", "ja"])
+        XCTAssertEqual(desk.model.models.map(\.isInstalled), [true, false, true])
+        XCTAssertEqual(desk.model.models.map(\.id), ["hearing-en", "hearing-de", "hearing-ja"])
+        XCTAssertEqual(desk.model.hearing, ModelStatus(model: Desk.hearing[0], isInstalled: true))
+        XCTAssertEqual(desk.model.missingModels, [])
+        let before = desk.changes
+        desk.model.setLanguage("de")
+        XCTAssertGreaterThan(desk.changes, before)
+        XCTAssertEqual(desk.model.language, "de")
+        XCTAssertEqual(desk.settings.language, "de")
+        XCTAssertEqual(desk.model.hearing, ModelStatus(model: Desk.hearing[1], isInstalled: false))
+        XCTAssertEqual(desk.model.missingModels, [Desk.hearing[1]])
+        XCTAssertFalse(desk.model.hasModels)
+        // A language that the app has no model for is not one to choose.
+        desk.model.setLanguage("xx")
+        XCTAssertEqual(desk.model.language, "de")
+        XCTAssertEqual(desk.settings.language, "de")
+        // Nothing listens yet, so the ear has nothing to change.
+        XCTAssertEqual(desk.ear.asked, [])
+    }
+
+    func testAnotherLanguageIsListenedToWithItsOwnModel() {
+        let desk = Desk(installed: ["en", "ja"])
+        desk.connect()
+        desk.model.setHandsFree(true)
+        desk.ear.report?(.microphone(isOn: true))
+        desk.ear.report?(.heard(.partial("hello th")))
+        desk.ear.clear()
+        desk.link.clear()
+
+        // Choosing the language that is chosen changes nothing.
+        desk.model.setLanguage("en")
+        XCTAssertEqual(desk.ear.asked, [])
+
+        desk.model.setLanguage("ja")
+        let directory = desk.shelf.directory(of: Desk.hearing[2])
+        XCTAssertEqual(desk.ear.asked, [.stop, .listen("hearing-ja", directory, microphoneWanted: true)])
+        // What was said so far is not lost, and the microphone is off until the ear says otherwise.
+        XCTAssertEqual(desk.link.packets.first?.decoded?.payload, Array("hello th".utf8))
+        XCTAssertNil(desk.model.sound.heard)
+        XCTAssertFalse(desk.model.sound.isListening)
+        XCTAssertNil(desk.model.sound.problem)
+        desk.ear.report?(.microphone(isOn: true))
+        XCTAssertTrue(desk.model.sound.isListening)
+
+        // A language whose model is not there stops the ear, and the user is told why.
+        desk.ear.clear()
+        desk.model.setLanguage("de")
+        XCTAssertEqual(desk.ear.asked, [.stop])
+        XCTAssertEqual(desk.model.sound.problem, .hearingModelMissing)
+        XCTAssertFalse(desk.model.sound.isListening)
+        desk.ear.report?(.heard(.final("too late")))
+        XCTAssertEqual(desk.link.packets.count, 1)
+    }
+
+    func testTheMissingModelIsDownloaded() {
+        let desk = Desk(installed: [])
+        XCTAssertEqual(desk.model.download, .idle)
+        XCTAssertEqual(desk.model.missingModels, [Desk.hearing[0]])
+        desk.model.downloadModels()
+        XCTAssertEqual(desk.shelf.asked, [.download(["hearing-en"])])
+        // A second press finds the download under way.
+        XCTAssertEqual(desk.model.download, .active(percent: 0, total: 1_000))
+        desk.model.downloadModels()
+        XCTAssertEqual(desk.shelf.asked.count, 1)
+
+        var before = desk.changes
+        desk.shelf.report?(.active(percent: 40, total: 1_000))
+        XCTAssertEqual(desk.model.download, .active(percent: 40, total: 1_000))
+        XCTAssertGreaterThan(desk.changes, before)
+        XCTAssertFalse(desk.model.hasModels)
+
+        desk.shelf.installed.insert("hearing-en")
+        before = desk.changes
+        desk.shelf.report?(.idle)
+        XCTAssertGreaterThan(desk.changes, before)
+        XCTAssertEqual(desk.model.download, .idle)
+        XCTAssertTrue(desk.model.hasModels)
+        XCTAssertEqual(desk.model.missingModels, [])
+        // With everything there, nothing is downloaded.
+        desk.model.downloadModels()
+        XCTAssertEqual(desk.shelf.asked.count, 1)
+        XCTAssertEqual(desk.model.download, .idle)
+    }
+
+    func testADownloadCanBeCancelledOrFailAndBeBegunAgain() {
+        let desk = Desk(installed: [])
+        // There is nothing to cancel yet.
+        desk.model.cancelDownload()
+        XCTAssertEqual(desk.shelf.asked, [])
+        desk.model.downloadModels()
+        desk.model.cancelDownload()
+        XCTAssertEqual(desk.shelf.asked, [.download(["hearing-en"]), .cancel])
+        XCTAssertEqual(desk.model.download, .idle)
+
+        desk.model.downloadModels()
+        desk.shelf.report?(.failed(.network))
+        XCTAssertEqual(desk.model.download, .failed(.network))
+        XCTAssertFalse(desk.model.hasModels)
+        desk.model.downloadModels()
+        XCTAssertEqual(desk.shelf.asked.count, 4)
+        XCTAssertTrue(desk.model.download.isActive)
+        // A failure may leave some of it behind, which the app looks at.
+        desk.shelf.installed.insert("hearing-en")
+        desk.shelf.report?(.failed(.storage))
+        XCTAssertTrue(desk.model.hasModels)
+    }
+
+    func testAModelCanBeDeleted() {
+        let desk = Desk(installed: ["en", "de", "ja"])
+        desk.connect()
+        desk.model.setHandsFree(true)
+        desk.ear.report?(.microphone(isOn: true))
+        desk.ear.clear()
+        let before = desk.changes
+        desk.model.deleteModel(Desk.hearing[1])
+        XCTAssertEqual(desk.shelf.asked, [.delete("hearing-de")])
+        XCTAssertEqual(desk.model.models.map(\.isInstalled), [true, false, true])
+        XCTAssertGreaterThan(desk.changes, before)
+        // The ear listens with another model, and goes on.
+        XCTAssertEqual(desk.ear.asked, [])
+        XCTAssertTrue(desk.model.sound.isListening)
+
+        // Nothing is deleted while files arrive.
+        desk.model.setLanguage("de")
+        desk.model.downloadModels()
+        desk.shelf.clear()
+        desk.model.deleteModel(Desk.hearing[2])
+        XCTAssertEqual(desk.shelf.asked, [])
+        XCTAssertEqual(desk.model.models.map(\.isInstalled), [true, false, true])
+        desk.model.cancelDownload()
+        // The ear stopped for want of the German model, and begins again a while after English is back.
+        desk.model.setLanguage("en")
+        desk.waker.advance(by: VoiceNode.retryListening)
+        desk.ear.report?(.microphone(isOn: true))
+        XCTAssertTrue(desk.model.sound.isListening)
+        desk.ear.clear()
+
+        // Without the model that the ear listens with, it stops, and the user is told why.
+        desk.model.deleteModel(Desk.hearing[0])
+        XCTAssertEqual(desk.ear.asked, [.stop])
+        XCTAssertFalse(desk.model.hasModels)
+        XCTAssertFalse(desk.model.sound.isListening)
+        XCTAssertEqual(desk.model.sound.problem, .hearingModelMissing)
     }
 
     func testEveryChangeIsToldToTheScreens() {

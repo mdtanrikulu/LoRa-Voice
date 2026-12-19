@@ -151,11 +151,14 @@ struct BrandButton: View {
 /// Something to press that looks like a link, for the way around the main button.
 struct TextLink: View {
     let text: String
+    /// As wide as there is room, and not only as wide as its text.
+    let isWide: Bool
     let action: () -> Void
     @Environment(\.palette) private var palette
 
-    init(_ text: String, action: @escaping () -> Void) {
+    init(_ text: String, isWide: Bool = true, action: @escaping () -> Void) {
         self.text = text
+        self.isWide = isWide
         self.action = action
     }
 
@@ -165,7 +168,7 @@ struct TextLink: View {
                 .lettering(.button.with(size: Lettering.body.size), palette.ink)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 12)
-                .frame(maxWidth: .infinity, minHeight: touchTarget)
+                .frame(maxWidth: isWide ? .infinity : nil, minHeight: touchTarget)
                 .contentShape(buttonShape)
         }
         .buttonStyle(Pressable())

@@ -20,7 +20,10 @@ APP = Path(__file__).resolve().parent.parent
 SOURCES = APP / "Sources" / "LoRaVoice"
 RESOURCES = APP / "Resources"
 PROJECT = APP / "LoRaVoice.xcodeproj" / "project.pbxproj"
-PRODUCTS = ["LoRaVoiceModel", "LoRaVoiceNode", "LoRaVoiceRadio", "LoRaVoiceProtocol"]
+# What the app uses of ../core.
+PRODUCTS = ["LoRaVoiceModel", "LoRaVoiceListening", "LoRaVoiceNode", "LoRaVoiceRadio", "LoRaVoiceProtocol"]
+# What it uses from elsewhere: the product, where its package is, and the one version of it that is used.
+REMOTE = [("MoonshineVoice", "https://github.com/moonshine-ai/moonshine-swift", "0.1.6")]
 
 
 def ident(key: str) -> str:
@@ -33,9 +36,15 @@ def quoted(name: str) -> str:
     return name if re.fullmatch(r"[A-Za-z0-9_./$]+", name) else f'"{name}"'
 
 
+def package_name(url: str) -> str:
+    """What Xcode calls a package from elsewhere: the last part of where it is."""
+    return url.rstrip("/").rsplit("/", 1)[-1].removesuffix(".git")
+
+
 def file_type(name: str) -> str:
     """What Xcode calls a file of the resources."""
-    return {".xcassets": "folder.assetcatalog", ".txt": "text"}.get(Path(name).suffix, "file")
+    kinds = {".xcassets": "folder.assetcatalog", ".txt": "text", ".json": "text.json"}
+    return kinds.get(Path(name).suffix, "file")
 
 
 def settings(pairs: dict, indent: str) -> str:
@@ -81,8 +90,10 @@ def project() -> str:
     files = sorted(path.name for path in SOURCES.glob("*.swift"))
     if not files:
         sys.exit(f"no Swift files in {SOURCES}")
-    # The fonts, their licence, and the pictures and colours that iOS itself shows: the icon and the launch screen.
+    # The fonts, their licence, the list of models, and the pictures and colours that iOS itself shows: the icon
+    # and the launch screen.
     resources = sorted(path.name for path in RESOURCES.iterdir() if not path.name.startswith("."))
+    products = PRODUCTS + [product for product, _, _ in REMOTE]
 
     shared = {
         "ALWAYS_SEARCH_USER_PATHS": "NO",
@@ -140,7 +151,7 @@ def project() -> str:
             f"{t}{ident('build:' + name)} /* {name} in Sources */ = "
             f"{{isa = PBXBuildFile; fileRef = {ident('file:' + name)} /* {name} */; }};\n"
         )
-    for product in PRODUCTS:
+    for product in products:
         out.append(
             f"{t}{ident('link:' + product)} /* {product} in Frameworks */ = "
             f"{{isa = PBXBuildFile; productRef = {ident('product:' + product)} /* {product} */; }};\n"
@@ -181,7 +192,7 @@ def project() -> str:
     out.append("/* Begin PBXFrameworksBuildPhase section */\n")
     out.append(f"{t}{ident('frameworks')} /* Frameworks */ = {{\n{t}\tisa = PBXFrameworksBuildPhase;\n")
     out.append(f"{t}\tbuildActionMask = 2147483647;\n{t}\tfiles = (\n")
-    for product in PRODUCTS:
+    for product in products:
         out.append(f"{t}\t\t{ident('link:' + product)} /* {product} in Frameworks */,\n")
     out.append(f"{t}\t);\n{t}\trunOnlyForDeploymentPostprocessing = 0;\n{t}}};\n")
     out.append("/* End PBXFrameworksBuildPhase section */\n\n")
@@ -217,7 +228,7 @@ def project() -> str:
     out.append(f"{t}\t\t{ident('frameworks')} /* Frameworks */,\n{t}\t\t{ident('resources')} /* Resources */,\n{t}\t);\n")
     out.append(f"{t}\tbuildRules = (\n{t}\t);\n{t}\tdependencies = (\n{t}\t);\n{t}\tname = LoRaVoice;\n")
     out.append(f"{t}\tpackageProductDependencies = (\n")
-    for product in PRODUCTS:
+    for product in products:
         out.append(f"{t}\t\t{ident('product:' + product)} /* {product} */,\n")
     out.append(f"{t}\t);\n{t}\tproductName = LoRaVoice;\n")
     out.append(f"{t}\tproductReference = {ident('app')} /* LoRaVoice.app */;\n")
@@ -239,8 +250,14 @@ def project() -> str:
     out.append(f"{t}\tmainGroup = {ident('group:main')};\n")
     out.append(
         f"{t}\tpackageReferences = (\n{t}\t\t{ident('package')} "
-        f'/* XCLocalSwiftPackageReference "../core" */,\n{t}\t);\n'
+        f'/* XCLocalSwiftPackageReference "../core" */,\n'
     )
+    for _, url, _ in REMOTE:
+        out.append(
+            f"{t}\t\t{ident('package:' + url)} "
+            f'/* XCRemoteSwiftPackageReference "{package_name(url)}" */,\n'
+        )
+    out.append(f"{t}\t);\n")
     out.append(f"{t}\tproductRefGroup = {ident('group:products')} /* Products */;\n")
     out.append(f'{t}\tprojectDirPath = "";\n{t}\tprojectRoot = "";\n')
     out.append(f"{t}\ttargets = (\n{t}\t\t{ident('target')} /* LoRaVoice */,\n{t}\t);\n{t}}};\n")
@@ -294,11 +311,27 @@ def project() -> str:
     )
     out.append("/* End XCLocalSwiftPackageReference section */\n\n")
 
+    out.append("/* Begin XCRemoteSwiftPackageReference section */\n")
+    for _, url, version in REMOTE:
+        out.append(
+            f'{t}{ident("package:" + url)} /* XCRemoteSwiftPackageReference "{package_name(url)}" */ = {{\n'
+            f'{t}\tisa = XCRemoteSwiftPackageReference;\n{t}\trepositoryURL = "{url}";\n'
+            f"{t}\trequirement = {{\n{t}\t\tkind = exactVersion;\n{t}\t\tversion = {version};\n{t}\t}};\n{t}}};\n"
+        )
+    out.append("/* End XCRemoteSwiftPackageReference section */\n\n")
+
     out.append("/* Begin XCSwiftPackageProductDependency section */\n")
     for product in PRODUCTS:
         out.append(
             f"{t}{ident('product:' + product)} /* {product} */ = {{\n"
             f"{t}\tisa = XCSwiftPackageProductDependency;\n{t}\tproductName = {product};\n{t}}};\n"
+        )
+    for product, url, _ in REMOTE:
+        out.append(
+            f"{t}{ident('product:' + product)} /* {product} */ = {{\n"
+            f"{t}\tisa = XCSwiftPackageProductDependency;\n"
+            f'{t}\tpackage = {ident("package:" + url)} /* XCRemoteSwiftPackageReference "{package_name(url)}" */;\n'
+            f"{t}\tproductName = {product};\n{t}}};\n"
         )
     out.append("/* End XCSwiftPackageProductDependency section */\n")
 

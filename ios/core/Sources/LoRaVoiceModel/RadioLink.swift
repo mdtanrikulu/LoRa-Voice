@@ -106,6 +106,9 @@ public protocol SettingsStore: AnyObject {
 
     /// The user has been through the setup.
     var isOnboarded: Bool { get set }
+
+    /// The ISO 639 code of the language that the user speaks, or nil before one was chosen.
+    var language: String? { get set }
 }
 
 /// Settings in the place that the phone gives every app for them.
@@ -142,6 +145,11 @@ public final class StoredSettings: SettingsStore {
     public var isOnboarded: Bool {
         get { defaults.bool(forKey: "onboarded") }
         set { defaults.set(newValue, forKey: "onboarded") }
+    }
+
+    public var language: String? {
+        get { defaults.string(forKey: "language") }
+        set { defaults.set(newValue, forKey: "language") }
     }
 }
 

@@ -16,21 +16,33 @@ public enum RadioTrial: Equatable, Sendable {
 }
 
 /// What the screens of the app show and what the user can do, with nothing of the screens themselves: it joins
-/// the ``Station`` to Bluetooth, to the clock and to the settings.
+/// the ``Station`` to Bluetooth, to the clock, to the settings, to the microphone and to the models.
 ///
 /// Everything happens on the main thread. ``onChange`` is called after anything changed that a screen may show.
 ///
-/// This version neither listens nor speaks: messages are typed and read.
+/// This version listens and does not speak: what the user says is sent as text, and messages are read.
 public final class AppModel {
     private let link: RadioLink
     private let settings: SettingsStore
     private let waker: Waker
+    private let ear: Ear
+    private let shelf: ModelShelf
     private let station: Station
     /// The radio that the link was asked to connect to, or nil if it was asked for none.
     private var linked: UUID?
     /// What the radio last told of other nodes, and which radio that was.
     private var remembered: [NodeId: RadioNode] = [:]
     private var rememberedOf: UUID?
+    /// The station asked to listen, and has not been told that listening ended.
+    private var isListeningAsked = false
+    private var isMicrophoneWanted = false
+    /// The ear was asked to listen, and has neither failed nor been stopped since.
+    private var isEarOn = false
+    /// The names of the models that are on this phone.
+    private var installed: Set<String> = []
+    /// What is to be told to the station, in order.
+    private var waiting: [Station.Event] = []
+    private var isTelling = false
 
     public var onChange: (() -> Void)?
 
@@ -44,16 +56,40 @@ public final class AppModel {
     public private(set) var trial = RadioTrial.idle
     /// The user has been through the setup.
     public private(set) var isOnboarded: Bool
+    /// The speech recognition models that the app works with, one for every language.
+    public let hearingModels: [HearingModel]
+    /// The ISO 639 code of the language that the user speaks.
+    public private(set) var language: String
+    public private(set) var microphone: MicrophoneAccess
+    /// How getting the models goes.
+    public private(set) var download = DownloadState.idle
 
-    public init(link: RadioLink, settings: SettingsStore, waker: Waker, neutralVoice: VoiceProfile) {
+    /// - Parameters:
+    ///   - hearing: the speech recognition models that the app works with.
+    ///   - phoneLanguages: what the phone is set to, the preferred language first. Until the user says otherwise,
+    ///     they are taken to speak the first of them that there is a model for.
+    public init(
+        link: RadioLink, settings: SettingsStore, waker: Waker, ear: Ear, shelf: ModelShelf,
+        neutralVoice: VoiceProfile, hearing: [HearingModel], phoneLanguages: [String] = []
+    ) {
         self.link = link
         self.settings = settings
         self.waker = waker
-        station = Station(neutralVoice: neutralVoice, canListen: false, prepare: nil)
+        self.ear = ear
+        self.shelf = shelf
+        // The station may always listen. Whether the user allows it is seen to here, where it can change.
+        station = Station(neutralVoice: neutralVoice, canListen: true, prepare: nil)
         station.channel = min(max(settings.channel, 0), MeshClient.maxChannelIndex)
         chosen = settings.radio
         isOnboarded = settings.isOnboarded
+        hearingModels = hearing
+        let saved = settings.language.flatMap { code in hearing.contains { $0.language == code } ? code : nil }
+        language = saved ?? HearingModel.language(for: phoneLanguages, among: hearing)
+        microphone = ear.access
         link.report = { [weak self] in self?.reported($0) }
+        ear.report = { [weak self] in self?.reported($0) }
+        shelf.report = { [weak self] in self?.reported($0) }
+        lookAtShelf()
     }
 
     // MARK: - What there is to show
@@ -83,15 +119,22 @@ public final class AppModel {
     }
 
     public var sound: SoundState {
-        station.sound
+        var sound = station.sound
+        // The station learns that the model is missing when it asks to listen, and that it is there only when
+        // the microphone goes on. The screen should not ask for a model that has arrived meanwhile.
+        if sound.problem == .hearingModelMissing, hasModels {
+            sound.problem = nil
+        }
+        return sound
     }
 
     public var talk: TalkState {
         station.talk
     }
 
+    /// The user can speak instead of typing: the app may use the microphone.
     public var canListen: Bool {
-        station.canListen
+        microphone == .allowed
     }
 
     public var canSpeak: Bool {
@@ -100,7 +143,7 @@ public final class AppModel {
 
     /// What the large button does now.
     public var talkMode: TalkMode {
-        TalkMode(radio: station.radio, canListen: station.canListen, talk: station.talk, sound: station.sound)
+        TalkMode(radio: station.radio, canListen: canListen, talk: station.talk, sound: station.sound)
     }
 
     /// The node that the user talks to alone, or nil if they talk to everyone.
@@ -192,6 +235,28 @@ public final class AppModel {
         target.map { People.privacy(of: $0, nodes: nodes, isLicensed: isLicensed) }
     }
 
+    /// The speech recognition of every language, and whether it is on this phone.
+    public var models: [ModelStatus] {
+        hearingModels.map { ModelStatus(model: $0, isInstalled: installed.contains($0.name)) }
+    }
+
+    /// The speech recognition for the language that the user speaks.
+    public var hearing: ModelStatus? {
+        HearingModel.model(for: language, among: hearingModels).map {
+            ModelStatus(model: $0, isInstalled: installed.contains($0.name))
+        }
+    }
+
+    /// What the app needs with the language that is chosen, and does not have.
+    public var missingModels: [HearingModel] {
+        hearing.map { $0.isInstalled ? [] : [$0.model] } ?? []
+    }
+
+    /// Everything that the app needs to hear the user is on this phone.
+    public var hasModels: Bool {
+        hearing?.isInstalled == true
+    }
+
     // MARK: - What the user does
 
     /// Begins to look for radios. The list starts empty, unless the ones that were found are to stay until they
@@ -268,6 +333,68 @@ public final class AppModel {
         station.channel = index
         settings.channel = index
         onChange?()
+    }
+
+    /// The user speaks this language from now on. Each language has its own speech recognition.
+    public func setLanguage(_ code: String) {
+        guard code != language, hearingModels.contains(where: { $0.language == code }) else {
+            return
+        }
+        language = code
+        settings.language = code
+        if isEarOn {
+            // The ear listens with the model of the other language.
+            stopEar()
+            listen()
+        }
+        onChange?()
+    }
+
+    /// Downloads the models that are missing for the language that is chosen.
+    public func downloadModels() {
+        let missing = missingModels
+        guard !missing.isEmpty, !download.isActive else {
+            return
+        }
+        // The shelf says how far it is in a moment. Until then a second press finds the download under way.
+        download = .active(percent: 0, total: missing.reduce(0) { $0 + $1.size })
+        shelf.download(missing)
+        onChange?()
+    }
+
+    public func cancelDownload() {
+        if download.isActive {
+            shelf.cancelDownload()
+        }
+    }
+
+    /// Deletes a model, to make room or to get it anew. Not while models are being downloaded.
+    public func deleteModel(_ model: HearingModel) {
+        guard !download.isActive else {
+            return
+        }
+        shelf.delete(model)
+        lookAtShelf()
+        if isEarOn, !hasModels {
+            // The ear listens with what is no longer there.
+            stopEar()
+            listen()
+        }
+        onChange?()
+    }
+
+    /// The app is on the screen, or no longer. While it is not, the microphone is off: the phone takes it away
+    /// from an app that nobody looks at, and what was said so far is better sent than lost.
+    public func setOnScreen(_ isOnScreen: Bool) {
+        tell(.paused(!isOnScreen))
+    }
+
+    /// Asks the user for the microphone. The phone asks once: after a no, it is changed in the settings of the
+    /// phone, and this does nothing.
+    public func allowMicrophone() {
+        if microphone == .notAsked {
+            ear.askForAccess()
+        }
     }
 
     public func send(_ text: String) {
@@ -374,26 +501,115 @@ public final class AppModel {
         }
     }
 
+    private func reported(_ event: EarEvent) {
+        switch event {
+        case .access(let access):
+            microphone = access
+            listen()
+            onChange?()
+        case .microphone(let isOn):
+            if isEarOn {
+                tell(.microphone(isOn: isOn))
+            }
+        case .heard(let speech):
+            if isEarOn {
+                tell(.heard(speech))
+            }
+        case .failed:
+            guard isEarOn else {
+                return
+            }
+            isEarOn = false
+            isListeningAsked = false
+            tell(.listeningEnded(.failed))
+        }
+    }
+
+    private func reported(_ state: DownloadState) {
+        download = state
+        if !state.isActive {
+            lookAtShelf()
+        }
+        onChange?()
+    }
+
+    private func lookAtShelf() {
+        installed = Set(hearingModels.filter { shelf.isInstalled($0) }.map(\.name))
+    }
+
+    /// Has the ear do what the station asked for, if the user allows it and the model is there.
+    private func listen() {
+        guard isListeningAsked, !isEarOn, microphone == .allowed else {
+            return
+        }
+        guard let hearing, hearing.isInstalled else {
+            isListeningAsked = false
+            tell(.listeningEnded(.modelMissing))
+            return
+        }
+        isEarOn = true
+        ear.listen(with: hearing.model, in: shelf.directory(of: hearing.model), microphoneWanted: isMicrophoneWanted)
+    }
+
+    /// Takes the ear off what it listens with, and tells the station what the ear would have told it.
+    private func stopEar() {
+        ear.stop()
+        isEarOn = false
+        if let heard = station.sound.heard {
+            // What was said so far is completed, as it is when the microphone goes off.
+            tell(.heard(.final(heard)))
+        }
+        if station.sound.isListening {
+            tell(.microphone(isOn: false))
+        }
+    }
+
     private func tell(_ event: Station.Event) {
-        for effect in station.handle(event, nowMillis: waker.now) {
-            switch effect {
-            case .toRadio(let bytes):
-                link.write(bytes)
-            case .restartLink:
-                link.restart()
-            case .closeLink:
-                linked = nil
-                link.close()
-            case .listen, .wantMicrophone, .speak, .stopSpeaking:
-                // This version has neither an ear nor a mouth, and the station knows it.
-                break
+        waiting.append(event)
+        guard !isTelling else {
+            // The station is being told something else. What that leads to is done first.
+            return
+        }
+        isTelling = true
+        while !waiting.isEmpty {
+            for effect in station.handle(waiting.removeFirst(), nowMillis: waker.now) {
+                perform(effect)
             }
         }
+        isTelling = false
         if !station.nodes.isEmpty {
             remembered = station.nodes
         }
         waker.wake(at: station.wakeAt) { [weak self] in self?.tell(.wake) }
         followTrial()
         onChange?()
+    }
+
+    private func perform(_ effect: Station.Effect) {
+        switch effect {
+        case .toRadio(let bytes):
+            link.write(bytes)
+        case .restartLink:
+            link.restart()
+        case .closeLink:
+            linked = nil
+            link.close()
+        case .listen(let isWanted):
+            isListeningAsked = true
+            isMicrophoneWanted = isWanted
+            if isEarOn {
+                ear.wantMicrophone(isWanted)
+            } else {
+                listen()
+            }
+        case .wantMicrophone(let isWanted):
+            isMicrophoneWanted = isWanted
+            if isEarOn {
+                ear.wantMicrophone(isWanted)
+            }
+        case .speak, .stopSpeaking:
+            // This version has no mouth, and the station knows it.
+            break
+        }
     }
 }

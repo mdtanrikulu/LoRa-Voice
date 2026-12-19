@@ -76,6 +76,104 @@ final class FakeSettings: SettingsStore {
     var radio: SavedRadio?
     var channel = 0
     var isOnboarded = false
+    var language: String?
+}
+
+/// The microphone and the speech recognition as a test plays them.
+final class FakeEar: Ear {
+    enum Asked: Equatable {
+        case access
+        case listen(String, URL, microphoneWanted: Bool)
+        case wantMicrophone(Bool)
+        case stop
+    }
+
+    var report: ((EarEvent) -> Void)?
+    var access: MicrophoneAccess
+    private(set) var asked: [Asked] = []
+
+    init(access: MicrophoneAccess) {
+        self.access = access
+    }
+
+    func askForAccess() {
+        asked.append(.access)
+    }
+
+    func listen(with model: HearingModel, in directory: URL, microphoneWanted: Bool) {
+        asked.append(.listen(model.name, directory, microphoneWanted: microphoneWanted))
+    }
+
+    func wantMicrophone(_ isWanted: Bool) {
+        asked.append(.wantMicrophone(isWanted))
+    }
+
+    func stop() {
+        asked.append(.stop)
+    }
+
+    func clear() {
+        asked = []
+    }
+
+    /// The user answers the question of the phone.
+    func answer(_ access: MicrophoneAccess) {
+        self.access = access
+        report?(.access(access))
+    }
+}
+
+/// The model files as a test plays them.
+final class FakeShelf: ModelShelf {
+    enum Asked: Equatable {
+        case download([String])
+        case cancel
+        case delete(String)
+    }
+
+    var report: ((DownloadState) -> Void)?
+    /// The names of the models that are there.
+    var installed: Set<String>
+    private(set) var asked: [Asked] = []
+
+    init(installed: Set<String>) {
+        self.installed = installed
+    }
+
+    func isInstalled(_ model: HearingModel) -> Bool {
+        installed.contains(model.name)
+    }
+
+    func directory(of model: HearingModel) -> URL {
+        URL(fileURLWithPath: "/models/\(model.name)", isDirectory: true)
+    }
+
+    func download(_ models: [HearingModel]) {
+        asked.append(.download(models.map(\.name)))
+    }
+
+    func cancelDownload() {
+        asked.append(.cancel)
+        report?(.idle)
+    }
+
+    func delete(_ model: HearingModel) {
+        asked.append(.delete(model.name))
+        installed.remove(model.name)
+    }
+
+    func clear() {
+        asked = []
+    }
+}
+
+/// A speech recognition model with one small file.
+func testHearing(_ language: String, size: Int64 = 1_000) -> HearingModel {
+    let file = ModelFile(
+        name: "model.ort", url: URL(string: "https://models.example/\(language)/model.ort")!, size: size,
+        sha256: String(repeating: "0", count: 64)
+    )
+    return HearingModel(language: language, name: "hearing-\(language)", sizeClass: .small, files: [file])
 }
 
 /// Time that passes only when a test says so.
@@ -102,15 +200,32 @@ final class FakeWaker: Waker {
 final class Desk {
     static let radioId = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
 
+    static let hearing = [testHearing("en"), testHearing("de", size: 3_000), testHearing("ja", size: 500)]
+
     let link = FakeLink()
     let settings: FakeSettings
     let waker = FakeWaker()
-    private(set) lazy var model = AppModel(link: link, settings: settings, waker: waker, neutralVoice: testVoice(0))
+    let ear: FakeEar
+    let shelf: FakeShelf
+    private(set) lazy var model = AppModel(
+        link: link, settings: settings, waker: waker, ear: ear, shelf: shelf, neutralVoice: testVoice(0),
+        hearing: Desk.hearing, phoneLanguages: phoneLanguages
+    )
+    private let phoneLanguages: [String]
     private(set) var changes = 0
 
-    /// - Parameter settings: what an app before this one left behind, if there was one.
-    init(saved: SavedRadio? = nil, bluetooth: BluetoothState? = .on, settings: FakeSettings = FakeSettings()) {
+    /// - Parameters:
+    ///   - settings: what an app before this one left behind, if there was one.
+    ///   - microphone: whether the user allows the microphone.
+    ///   - installed: the languages whose speech recognition is on the phone.
+    init(
+        saved: SavedRadio? = nil, bluetooth: BluetoothState? = .on, settings: FakeSettings = FakeSettings(),
+        microphone: MicrophoneAccess = .allowed, installed: [String] = ["en"], phoneLanguages: [String] = []
+    ) {
         self.settings = settings
+        self.phoneLanguages = phoneLanguages
+        ear = FakeEar(access: microphone)
+        shelf = FakeShelf(installed: Set(installed.map { "hearing-\($0)" }))
         if let saved {
             settings.radio = saved
         }

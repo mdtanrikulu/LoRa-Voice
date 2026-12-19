@@ -241,6 +241,43 @@ final class TextsTests: XCTestCase {
         }
     }
 
+    func testSizesAreSaidAsPhonesSayThem() {
+        XCTAssertEqual(Texts.size(bytes: 0), "0 bytes")
+        XCTAssertEqual(Texts.size(bytes: 1), "1 byte")
+        XCTAssertEqual(Texts.size(bytes: 999), "999 bytes")
+        XCTAssertEqual(Texts.size(bytes: 1_000), "1 kB")
+        XCTAssertEqual(Texts.size(bytes: 1_499), "1 kB")
+        XCTAssertEqual(Texts.size(bytes: 1_500), "2 kB")
+        XCTAssertEqual(Texts.size(bytes: 999_499), "999 kB")
+        XCTAssertEqual(Texts.size(bytes: 999_500), "1 MB")
+        XCTAssertEqual(Texts.size(bytes: 32_349_411), "32 MB")
+        XCTAssertEqual(Texts.size(bytes: 142_465_862), "142 MB")
+        XCTAssertEqual(Texts.size(bytes: 999_499_999), "999 MB")
+        XCTAssertEqual(Texts.size(bytes: 999_500_000), "1.0 GB")
+        XCTAssertEqual(Texts.size(bytes: 1_249_999_999), "1.2 GB")
+        XCTAssertEqual(Texts.size(bytes: 1_250_000_000), "1.3 GB")
+        XCTAssertEqual(Texts.size(bytes: 12_000_000_000), "12.0 GB")
+
+        XCTAssertEqual(Texts.download(bytes: 142_465_862), "Download 142 MB")
+        XCTAssertEqual(Texts.progress(percent: 0, total: 142_465_862), "0 bytes of 142 MB")
+        XCTAssertEqual(Texts.progress(percent: 40, total: 142_465_862), "57 MB of 142 MB")
+        XCTAssertEqual(Texts.progress(percent: 100, total: 142_465_862), "142 MB of 142 MB")
+        // Sizes beyond what a phone holds are still counted right.
+        XCTAssertEqual(Texts.progress(percent: 50, total: Int64.max / 2), "2305843009.2 GB of 4611686018.4 GB")
+        XCTAssertEqual(Texts.percent(7), "7 %")
+        XCTAssertEqual(Texts.downloading(percent: 7), "Downloading, 7 %")
+        XCTAssertEqual(Texts.hearing(language: "English"), "Speech recognition, English")
+        XCTAssertEqual(
+            Texts.welcomeModels(bytes: 142_465_862), "142 MB to download, once. After that the app needs no internet."
+        )
+        let problems: [InstallProblem] = [.noSpace, .network, .wrongContent, .storage]
+        XCTAssertEqual(Set(problems.map(Texts.problem)).count, 4)
+        XCTAssertEqual(Texts.problem(.network), "The download was interrupted. Trying again continues where it stopped.")
+        XCTAssertEqual(Texts.problem(.noSpace), "Not enough free space on this phone.")
+        XCTAssertEqual(Texts.problem(.wrongContent), "The server sent a wrong file. It was deleted.")
+        XCTAssertEqual(Texts.problem(.storage), "A file could not be read or stored.")
+    }
+
     func testTheNeutralVoiceIsTheOneOfTheModelRegistry() throws {
         let registry = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -274,6 +311,10 @@ final class TextsTests: XCTestCase {
         StoredSettings(defaults).isOnboarded = true
         XCTAssertEqual(StoredSettings(defaults).channel, 3)
         XCTAssertTrue(StoredSettings(defaults).isOnboarded)
+
+        XCTAssertNil(StoredSettings(defaults).language)
+        StoredSettings(defaults).language = "de"
+        XCTAssertEqual(StoredSettings(defaults).language, "de")
     }
 
     func testTheWakerCallsOnceAtItsTimeAndOnlyTheLastCallCounts() {

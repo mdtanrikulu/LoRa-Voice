@@ -15,8 +15,8 @@ struct TalkButton: View {
     let title: String
     let onHold: (Bool) -> Void
     let onHandsFree: (Bool) -> Void
-    /// Opens the keyboard, on a phone that does not listen.
-    let onType: () -> Void
+    /// Asks for the microphone, while the app may not use it.
+    let onAllow: () -> Void
 
     /// A finger is on the button. It ends by itself when the touch is taken away, for example because the radio
     /// got lost while talking.
@@ -68,7 +68,7 @@ struct TalkButton: View {
             switch mode {
             case .idle, .answer: onHandsFree(true)
             case .handsFree: onHandsFree(false)
-            case .noMicrophone: onType()
+            case .noMicrophone: onAllow()
             case .held, .waiting: break
             }
         }
@@ -105,7 +105,7 @@ struct TalkButton: View {
                 isPress = false
                 switch mode {
                 case .handsFree: onHandsFree(false)
-                case .noMicrophone: onType()
+                case .noMicrophone: onAllow()
                 case .idle, .answer, .held, .waiting: break
                 }
             }

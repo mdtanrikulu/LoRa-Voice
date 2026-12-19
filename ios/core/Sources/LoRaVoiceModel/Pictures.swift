@@ -83,6 +83,7 @@ public enum Pictures {
         case send
         case tune
         case warning
+        case wifi
 
         var data: String {
             switch self {
@@ -124,6 +125,8 @@ public enum Pictures {
                     + "M6,17 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 z"
             case .warning:
                 return "M12,4 l9,16 H3 z M12,10 v4 M12,17 h0.1"
+            case .wifi:
+                return "M3,9 a13,13 0 0 1 18,0 M6.5,12.5 a8,8 0 0 1 11,0 M10,16 a3,3 0 0 1 4,0 M12,19.5 h0.1"
             }
         }
 

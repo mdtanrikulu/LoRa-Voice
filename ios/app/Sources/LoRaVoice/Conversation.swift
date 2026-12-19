@@ -18,6 +18,7 @@ struct Conversation: View {
     /// The keyboard is up, which takes room from the conversation.
     let isTyping: Bool
     let onRadio: () -> Void
+    let onSettings: () -> Void
 
     private static let end = "end"
 
@@ -52,10 +53,10 @@ struct Conversation: View {
                         if isLive {
                             Live(
                                 title: model.target.map { "You, to \(model.name(of: $0)) alone, now" } ?? "You, now",
-                                heard: sound.heard, isListening: sound.isListening, level: screen.level
+                                heard: sound.heard, isListening: sound.isListening, meter: screen.meter
                             )
                         }
-                        Help(screen: screen, onRadio: onRadio)
+                        Help(screen: screen, onRadio: onRadio, onSettings: onSettings)
                         Color.clear.frame(height: 1).id(Conversation.end)
                     }
                     .padding(EdgeInsets(top: 14, leading: 16, bottom: 18, trailing: 16))
@@ -121,6 +122,7 @@ struct Face: View {
 private struct Help: View {
     @ObservedObject var screen: Screen
     let onRadio: () -> Void
+    let onSettings: () -> Void
     /// The radio has taken a while to connect.
     @State private var isSlow = false
 
@@ -161,8 +163,10 @@ private struct Help: View {
             }
             switch model.sound.problem {
             case .hearingModelMissing?:
+                // The words of the Android app. Here they also lead there.
                 Remark(
-                    "The speech recognition for your language is not installed. Get it in the settings.", isBad: true
+                    "The speech recognition for your language is not installed. Get it in the settings.",
+                    isBad: true, action: onSettings
                 )
             case .listeningFailed?:
                 Remark("The microphone or speech recognition does not work right now.", isBad: true)
@@ -173,6 +177,12 @@ private struct Help: View {
             }
             if model.sound.isBlocked {
                 Remark("Another app or a call is using the sound. Messages will be spoken afterwards.")
+            }
+            if model.microphone == .refused, model.isConnected {
+                // The phone asks once. After a no, the answer is changed where the phone keeps it.
+                Remark("The microphone is not allowed. Press here to allow it in the iPhone settings of this app.") {
+                    screen.openSettings()
+                }
             }
         }
         .task(id: model.radio) {
@@ -256,21 +266,36 @@ private struct HelpCard<Content: View>: View {
 private struct Remark: View {
     private let text: String
     private let isBad: Bool
+    private let action: (() -> Void)?
     @Environment(\.palette) private var palette
 
-    init(_ text: String, isBad: Bool = false) {
+    /// - Parameter action: what pressing the remark does, if it does anything.
+    init(_ text: String, isBad: Bool = false, action: (() -> Void)? = nil) {
         self.text = text
         self.isBad = isBad
+        self.action = action
     }
 
     var body: some View {
+        if let action {
+            Button(action: action) {
+                words
+            }
+            .buttonStyle(Pressable())
+            .frame(maxWidth: .infinity)
+        } else {
+            words.frame(maxWidth: .infinity)
+        }
+    }
+
+    private var words: some View {
         Text(text)
             .lettering(.small.with(weight: 700), isBad ? palette.bad : palette.ink)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
+            .frame(minHeight: action == nil ? nil : touchTarget)
             .surface(noticeShape, fill: palette.card, shadow: palette.shadow)
-            .frame(maxWidth: .infinity)
     }
 }
 
@@ -458,8 +483,7 @@ private struct Live: View {
     let title: String
     let heard: String?
     let isListening: Bool
-    /// How loud the microphone hears, from 0 to 1.
-    let level: Double
+    let meter: Meter
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -469,9 +493,7 @@ private struct Live: View {
                 Text(title)
                     .lettering(.small.with(weight: 800), palette.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                // Shows that the microphone works. It says nothing to somebody who cannot see it.
-                LevelBars(level: isListening ? level : 0, color: palette.good)
-                    .frame(width: 32, height: 22)
+                Level(meter: meter, isListening: isListening)
             }
             // Changes several times a second. Reading it out would keep a screen reader talking over the user.
             Text(text.isEmpty ? (isListening ? "Listening" : "Preparing the microphone") : text)
@@ -497,6 +519,20 @@ private struct Live: View {
         .padding(EdgeInsets(top: 14, leading: 16, bottom: 16, trailing: 16))
         .surface(sentShape, fill: palette.card, edge: palette.main, edgeWidth: 4, shadow: palette.shadow, drop: 5)
         .padding(.leading, 24)
+    }
+}
+
+/// Bars that rise with what the microphone hears, which shows that it works. They say nothing to somebody who
+/// cannot see them. They watch the level themselves: it changes too often for the rest of the screen to follow.
+private struct Level: View {
+    @ObservedObject var meter: Meter
+    let isListening: Bool
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        LevelBars(level: isListening ? meter.level : 0, color: palette.good)
+            .frame(width: 32, height: 22)
+            .accessibilityHidden(true)
     }
 }
 

@@ -3,6 +3,8 @@ import SwiftUI
 
 /// The first screen: what the app does and the three things it needs.
 struct WelcomeView: View {
+    /// How much there is to download.
+    let models: String
     let onStart: () -> Void
     @Environment(\.palette) private var palette
 
@@ -23,11 +25,11 @@ struct WelcomeView: View {
                     VStack(spacing: 0) {
                         Todo(number: 1, head: "A Meshtastic radio", text: "Switched on and near this phone.")
                         line
-                        Todo(number: 2, head: "Get the models", text: "Not in the iPhone app yet.")
+                        Todo(number: 2, head: "Get the models", text: models)
                         line
                         Todo(
                             number: 3, head: "Your voice",
-                            text: "Not in the iPhone app yet: messages are typed and read."
+                            text: "Not in the iPhone app yet: others hear you in a neutral voice."
                         )
                     }
                     .padding(.horizontal, 16)

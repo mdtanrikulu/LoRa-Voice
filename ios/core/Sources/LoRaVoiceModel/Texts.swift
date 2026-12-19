@@ -109,7 +109,7 @@ public enum Texts {
     public static func talkTitle(_ mode: TalkMode) -> String {
         switch mode {
         case .waiting: return "Waiting for the radio"
-        case .noMicrophone: return "Press to type"
+        case .noMicrophone: return "Press to allow the microphone"
         case .idle: return "Hold to talk"
         case .answer: return "Hold to answer"
         case .held: return "Release to send"
@@ -125,7 +125,7 @@ public enum Texts {
     public static func talkHint(_ mode: TalkMode, audience: String, speaker: String?) -> String {
         switch mode {
         case .waiting: return "You can talk as soon as it is connected."
-        case .noMicrophone: return "The iPhone app does not listen yet."
+        case .noMicrophone: return "Or type your message."
         case .idle: return audience
         case .answer: return "\(speaker ?? "") is speaking. Holding cuts in."
         case .held: return "Slide to the lock to keep the microphone on."
@@ -147,6 +147,59 @@ public enum Texts {
         case .open: return "For \(target), but everyone on the channel can read it."
         case .noKey: return "Your radio does not know the key of \(target) yet."
         }
+    }
+
+    // MARK: Models
+
+    /// A number of bytes as phones say how much room something takes: in thousands, and rounded.
+    public static func size(bytes: Int64) -> String {
+        switch bytes {
+        case ..<1_000: return Texts.bytes(Int(bytes))
+        case ..<999_500: return "\((bytes + 500) / 1_000) kB"
+        case ..<999_500_000: return "\((bytes + 500_000) / 1_000_000) MB"
+        default:
+            let tenths = (bytes + 50_000_000) / 100_000_000
+            return "\(tenths / 10).\(tenths % 10) GB"
+        }
+    }
+
+    public static func download(bytes: Int64) -> String {
+        "Download \(size(bytes: bytes))"
+    }
+
+    /// How much of a download is there.
+    public static func progress(percent: Int, total: Int64) -> String {
+        "\(size(bytes: total / 100 * Int64(percent))) of \(size(bytes: total))"
+    }
+
+    public static func percent(_ percent: Int) -> String {
+        "\(percent) %"
+    }
+
+    /// How far a download is, for somebody who cannot see the bar.
+    public static func downloading(percent: Int) -> String {
+        "Downloading, \(percent) %"
+    }
+
+    public static func problem(_ problem: InstallProblem) -> String {
+        switch problem {
+        case .noSpace: return "Not enough free space on this phone."
+        case .network: return "The download was interrupted. Trying again continues where it stopped."
+        case .wrongContent: return "The server sent a wrong file. It was deleted."
+        case .storage: return "A file could not be read or stored."
+        }
+    }
+
+    /// The name of a speech recognition model.
+    ///
+    /// - Parameter language: the name of its language, in the language of the phone.
+    public static func hearing(language: String) -> String {
+        "Speech recognition, \(language)"
+    }
+
+    /// What there is to download, on the first screen.
+    public static func welcomeModels(bytes: Int64) -> String {
+        "\(size(bytes: bytes)) to download, once. After that the app needs no internet."
     }
 
     // MARK: Messages

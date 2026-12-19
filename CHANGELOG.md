@@ -37,9 +37,13 @@ Version 2 is a new start and does not interoperate with earlier code.
 - `ios/app/`: the iPhone app, as a project for Xcode, in the design of the Android app:
   the welcome, the search for the radio, the conversation with the talk button, the
   people and the settings, by day and by night. It connects to a radio over Bluetooth
-  and sends and shows text messages, to everyone or to one radio alone. It does not
-  listen or speak yet, so the talk button opens the keyboard. It builds with Xcode;
-  nothing has run on an iPhone.
+  and sends and shows text messages, to everyone or to one radio alone. It builds with
+  Xcode; nothing has run on an iPhone.
+- The iPhone app listens: what the user says while they hold or lock the talk button is
+  recognised on the phone with Moonshine's Swift package and sent as text. The models
+  are those of the Android app, downloaded and checked in a step of the setup and in
+  the settings, for the language that the user speaks. It does not speak yet. It builds
+  with Xcode; that it hears and downloads has not been confirmed.
 
 ### Changed
 

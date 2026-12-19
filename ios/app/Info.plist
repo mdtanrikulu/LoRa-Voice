@@ -6,6 +6,8 @@
 	<string>LoRa-Voice</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>LoRa-Voice talks to your Meshtastic radio over Bluetooth.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>To hear what you want to send, while you hold the talk button or lock it. Without it you can type.</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
