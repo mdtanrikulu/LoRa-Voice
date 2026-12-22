@@ -23,6 +23,12 @@ an embedding of the voice *AmericanFemale* from ZONOS3-Mini, in this project's p
 format. Unlike the weights it is under the MIT licence, whose text is in
 [`core/LICENSE-neutral-voice`](core/LICENSE-neutral-voice).
 
+`ios/core/` talks to Meshtastic radios with code of its own. The layout of the messages
+that it reads and writes follows
+[Meshtastic's definitions](https://github.com/meshtastic/protobufs) (GPL-3.0), and the
+sample messages in its tests were encoded with Meshtastic Python. No file of either is
+in this repository.
+
 `demo/` contains
 
 - excerpts of six sample voices from ZONOS3-Mini, their embeddings, and speech made with

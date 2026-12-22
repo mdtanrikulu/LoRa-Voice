@@ -3,8 +3,9 @@
 `libloravoice_tts` is a small C library that turns text into speech in a given
 voice, and a recording into the 192 numbers that describe its voice. It wraps the
 [ZONOS3-Mini](https://github.com/Zyphra/ZONOS3-Mini) engine and runs on the CPU.
-The Python package loads it with `ctypes`, the Android app through JNI, so both
-platforms share one implementation.
+The Python package loads it with `ctypes`, the Android app through JNI, and the
+iPhone app as a [Swift package](#swift-package), so all of them share one
+implementation.
 
 The whole interface is [`include/loravoice_tts.h`](include/loravoice_tts.h).
 
@@ -39,6 +40,60 @@ cmake -S native -B build -DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod
 ```
 
 To install the library and its header, run `cmake --install build --prefix /usr/local`.
+
+## Swift package
+
+Xcode does not run CMake, so the same sources are described once more in
+[`Package.swift`](Package.swift), for the iPhone app
+([decision 11](../docs/decisions/0011-engine-as-swift-package.md)). Its product
+`LoRaVoiceSpeech` is the library for Swift: `SpeechEngine` loads the models, speaks and
+makes a voice of a recording, and `Worker` is a thread with a stack that is large
+enough for it.
+
+The sources of the engine are fetched once, into `native/engine`, which git ignores:
+
+```bash
+python3 native/tools/fetch_engine.py           # from GitHub, at the commit in CMakeLists.txt; 36 MB on disk
+python3 native/tools/fetch_engine.py --check   # only says whether they are there and of that commit
+python3 native/tools/fetch_engine.py --from /path/to/ZONOS3-Mini   # copy them from a checkout instead
+```
+
+Without them the build stops and names this command. The package also builds without
+Xcode, on a Mac or on Linux:
+
+```bash
+cd native
+swift build
+LORAVOICE_MODELS_DIR=/path/to/models swift test    # without the models, the tests that speak are skipped
+```
+
+| File | |
+|---|---|
+| `Package.swift` | the targets, with the settings of the engine's CMake files: `ggml`, `ggml-cpu`, `lmdb`, `zonos3`, the C library `LoRaVoiceTTS` and `LoRaVoiceSpeech` |
+| `swift/LoRaVoiceSpeech/` | the library for Swift, and the check for a processor that the engine can run on |
+| `swift/Tests/` | its tests, those of the Android binding |
+| `swift/ggml/`, `swift/ggml-cpu/`, `swift/lmdb/`, `swift/zonos3/`, `swift/LoRaVoiceTTS/` | a file of one line for each source file of the engine and of `src/`, because a Swift package compiles only what is in its own directories. Written by `tools/swift_sources.py`; do not edit them |
+| `tools/swift_sources.py` | lists what the engine's CMake files compile and writes the files above; `--check` says whether they are up to date |
+| `tools/fetch_engine.py` | fetches the engine, applies its patches and writes the headers that its CMake would generate |
+
+After changing the pinned commit in `CMakeLists.txt`: compare the lists in
+`swift_sources.py` and the settings in `Package.swift` with the engine's CMake files, then run
+`fetch_engine.py` and `swift_sources.py`.
+
+The engine is compiled with optimisation also when the app is built for debugging,
+for processors with dot-product and half-precision instructions, and with Apple's
+Accelerate, whose interface sets the oldest systems to iOS 16.4 and macOS 13.3.
+`SpeechEngine.isSupported` says whether the processor has the instructions; an iPhone
+has them from the iPhone 11 on. It runs on the processor alone.
+
+The package was built and tested on Debian 12 on ARM with Swift 6.4.4, where its
+tests speak with the real models. Xcode has built it as a part of the iPhone app,
+which was run from Xcode on a Mac. **It has not run on an iPhone**: how fast it speaks
+there, and that the check of the processor is right there, is not confirmed.
+
+Nothing in the package is compiled with hidden symbols. Xcode joins the files of each
+target into one, and what one target hides is then missing in the others when the app
+is linked. A build on Linux does not show this.
 
 ## Models
 

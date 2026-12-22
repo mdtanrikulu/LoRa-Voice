@@ -15,3 +15,5 @@ record replaces it and the old one links to it.
 | [7](0007-four-bits-per-value.md) | Send a voice with four bits per value | accepted |
 | [8](0008-smaller-model-files.md) | Publish smaller model files | accepted |
 | [9](0009-hold-to-talk.md) | Hold a button to talk | accepted |
+| [10](0010-iphone-app-in-swift.md) | Write the iPhone app in Swift | accepted |
+| [11](0011-engine-as-swift-package.md) | Build the speech engine for iPhone as a Swift package | accepted |
