@@ -55,19 +55,44 @@ public protocol ModelShelf: AnyObject {
     /// Takes how a download goes. Set once, before anything else is asked of the shelf.
     var report: ((DownloadState) -> Void)? { get set }
 
-    func isInstalled(_ model: HearingModel) -> Bool
+    /// Takes how it goes with files that the user chose. Set once, before anything else is asked of the shelf.
+    var reportTaking: ((TakingState) -> Void)? { get set }
+
+    func isInstalled(_ model: SpeechModel) -> Bool
 
     /// Where the files of a model are, or would be.
-    func directory(of model: HearingModel) -> URL
+    func directory(of model: SpeechModel) -> URL
 
     /// Downloads what is missing of these models, and reports how it goes.
-    func download(_ models: [HearingModel])
+    func download(_ models: [SpeechModel])
 
     /// Stops downloading, and reports ``DownloadState/idle``. What has arrived is kept for the next time.
     func cancelDownload()
 
+    /// Takes files that the user chose, one after another, and reports how it goes. A file is kept if it is a
+    /// file of one of these models, whatever its name.
+    func take(_ files: [URL], for models: [SpeechModel])
+
     /// Deletes a model and everything half downloaded of it.
-    func delete(_ model: HearingModel)
+    func delete(_ model: SpeechModel)
+}
+
+/// What came of files that the user chose.
+public struct TakingState: Equatable, Sendable {
+    /// Files are being looked at.
+    public var isActive: Bool
+    /// How many of them were files of a model, and are in their place now.
+    public var installed: Int
+    /// How many of them belong to no model, and were left alone.
+    public var notRecognised: Int
+    public var problem: InstallProblem?
+
+    public init(isActive: Bool = false, installed: Int = 0, notRecognised: Int = 0, problem: InstallProblem? = nil) {
+        self.isActive = isActive
+        self.installed = installed
+        self.notRecognised = notRecognised
+        self.problem = problem
+    }
 }
 
 /// A speech recognition model and whether it is on this phone.

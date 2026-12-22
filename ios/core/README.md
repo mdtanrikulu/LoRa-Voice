@@ -1,6 +1,6 @@
 # LoRaVoiceCore
 
-The parts of the iPhone app that need nothing of Apple, as one Swift package with five
+The parts of the iPhone app that need nothing of Apple, as one Swift package with six
 libraries. They build and are tested on Linux as well as on a Mac.
 
 | Library | Contents | Counterpart in Kotlin |
@@ -9,7 +9,8 @@ libraries. They build and are tested on Linux as well as on a Mac.
 | `LoRaVoiceRadio` | the phone's side of the conversation with a Meshtastic radio, without the Bluetooth under it | [`android/lib/radio`](../../android/lib/radio) and what it uses of Meshtastic's library |
 | `LoRaVoiceNode` | the node, which connects ear, mouth and radio, and the station, which runs node and radio together | `VoiceNode` in [`android/app`](../../android/app) |
 | `LoRaVoiceListening` | what goes on between the microphone and the speech recognition, without either | [`android/lib/stt`](../../android/lib/stt) |
-| `LoRaVoiceModel` | what the screens of the app show and what the user can do, without the screens; the model files and their download | the view models and `models/` in [`android/app`](../../android/app) |
+| `LoRaVoiceSpeaking` | the cleaning of a message before it is spoken, and numbers as words | `SpeechText` and `NumberSpeller` in [`android/lib/tts`](../../android/lib/tts) |
+| `LoRaVoiceModel` | what the screens of the app show and what the user can do, without the screens; the model files and their download; the user's voice | the view models, `models/` and `voice/` in [`android/app`](../../android/app) |
 
 ## The protocol
 
@@ -44,7 +45,8 @@ never on the air.
 fields that are used, and `Protobuf.swift` their wire format. Fields that it does not
 know are skipped, and what is malformed is dropped.
 
-The Bluetooth under it is not written yet, and none of this has talked to a radio.
+The Bluetooth under it is in [`ios/app`](../app). With it, the first version of the app
+connected to a radio.
 
 ## The node
 
@@ -110,24 +112,36 @@ and `target`.
 
 The app adds the microphone and Moonshine, each on a thread of its own.
 
-## The model
-
-`AppModel` is the app without its screens, Bluetooth, microphone and files: it runs a station, keeps
-the radio that the user chose, and says what there is to show. [`ios/app`](../app) adds what needs
-the iPhone.
+## Speaking
 
 | File | Contents |
 |---|---|
-| `AppModel.swift` | looking for radios, trying one out and keeping it if it answers, connecting again, the channel, sending, whom the user talks to, whether the setup is done; the microphone, the language that is spoken, and the models |
+| `SpeechText.swift` | what a message becomes before the engine gets it: the characters and words that the engine gives a meaning of its own are taken out, numbers become words, and a message with nothing left to say is not spoken. It does what `SpeechText` of the Android app does, character for character |
+| `NumberSpeller.swift` | numbers as words of a language, with the rules that come with the system |
+
+The engine itself is not here. It is the package in [`native/`](../../native/README.md), which the
+app uses directly.
+
+## The model
+
+`AppModel` is the app without its screens, Bluetooth, microphone, loudspeaker and files: it runs a
+station, keeps the radio that the user chose, and says what there is to show. [`ios/app`](../app)
+adds what needs the iPhone.
+
+| File | Contents |
+|---|---|
+| `AppModel.swift` | looking for radios, trying one out and keeping it if it answers, connecting again, the channel, sending, whom the user talks to, whether the setup is done; the microphone, the language that is spoken, the models, and what the mouth is asked to speak |
+| `OwnVoice.swift` | the user's own voice: recording it, making a voice of the recording, keeping and deleting it, hearing a sentence in it, and who may have it |
 | `RadioLink.swift` | what the model needs from outside: a connection to a radio (`RadioLink`), settings that outlive the app (`SettingsStore`) and a call at a time (`Waker`) |
 | `Ear.swift` | what else it needs: the microphone with the speech recognition (`Ear`), and the model files of the phone (`ModelShelf`) |
-| `ModelCatalog.swift` | the list of speech recognition models, read from the JSON of the Android app and refused unless every file has a plain name, a size, a checksum and an address that begins with `https` |
-| `ModelStore.swift` | where the files of a model are. A file gets its name only after its size and its SHA-256 were found right, so that what has the name is whole |
+| `Mouth.swift` | and for speaking: the speech engine with the loudspeaker (`Mouth`), the microphone for a recording of the user (`Recorder`), and the place of the user's voice (`VoiceStore`, as a file in `FileVoiceStore`). `VoiceTake` is what a recorder keeps of what the microphone hands over: nothing from while the app speaks, and a minute at most |
+| `ModelCatalog.swift` | the list of speech recognition models, read from the JSON of the Android app, and the voice model, read from [`core/models.json`](../../core/models.json). Both are refused unless every file has a plain name, a size, a checksum and an address that begins with `https`, and the voice model unless it has exactly one file for each of its three roles |
+| `ModelStore.swift` | where the files of a model are. A file gets its name only after its size and its SHA-256 were found right, so that what has the name is whole. Files that the user chose are recognised by their size and checksum, whatever their names |
 | `Installer.swift` | gets what is missing, file after file. What is there of a file is kept, and the server is asked for the rest. 100 MB of the phone stay free |
 | `TalkMode.swift` | what the talk button does, which follows from the radio, the microphone and what is being spoken |
 | `Feed.swift` | the conversation in the order it is shown, with the moment a voice arrived, and how much of a message a text fills |
 | `People.swift` | who is on the list of people, who can read a message for one node, how long ago a node was heard |
-| `Texts.swift` | the words of the app, the ones of the Android app; names from radios are cleaned here |
+| `Texts.swift`, `VoiceTexts.swift` | the words of the app, the ones of the Android app; names from radios are cleaned here |
 | `Pictures.swift`, `PathData.swift` | the numbers of the pictures, the ones of the Android app and the website: the hills, the mark and the icons, and the reading of their outlines, arcs included |
 | `Models.swift` | the neutral voice of [`core/models.json`](../../core/models.json), which a test keeps the same |
 
@@ -141,8 +155,21 @@ station asks of the ear waits until the user has allowed the microphone, and is 
 every five seconds. The ear is stopped when the language changes or its model is deleted, and what
 was heard until then is sent.
 
-Its tests play Bluetooth, the radio, the ear and the server, in time that passes only when a test
-says so. The files they write are in a temporary directory.
+The station is told that the phone can speak once the voice model is there and the processor can
+run the engine, and that it cannot when the model is deleted: then messages are shown and not
+spoken, and the mouth lets go of the model before its files go. What the station wants spoken is
+passed to the mouth with the places of the model's files, after the text went through `SpeechText`
+with the numbers in the language that the user speaks.
+
+A recording of the user is at least ten seconds and at most sixty. While it runs, the station
+neither listens nor begins to speak. The recording goes to the mouth, which makes 192 numbers of
+it, and those become a voice of 112 bytes, which is stored and from then on what the station gives
+to those who may have it: nobody, until the user chooses otherwise. A sentence in the user's voice
+has a number below zero, so that the station, which numbers what it has spoken from one, never
+takes its end for the end of a message.
+
+Its tests play Bluetooth, the radio, the ear, the mouth, the recorder and the server, in time that
+passes only when a test says so. The files they write are in a temporary directory.
 
 ## Test
 
@@ -181,12 +208,13 @@ travels on request, a message for one node reaches that node alone, and a phone 
 was away gets what its radio kept for it.
 
 The tests of listening repeat those of the Kotlin library where the code is the same,
-and add some for the pieces that the Kotlin listener has in one thread. One test of the
-model reads the list of models of the iPhone app and of the Android app and fails
-unless they are the same, byte for byte.
+and add some for the pieces that the Kotlin listener has in one thread. The tests of
+speaking are those of the Kotlin library. Two tests of the model read the lists of models
+of the iPhone app, and fail unless the speech recognition models are those of the Android
+app and the voice model is that of `core/models.json`, byte for byte.
 
 All of them were run on Debian 12 on ARM with Swift 6.4.4. They have not been run on a
-Mac, nothing here was built for an iPhone, and nothing has talked to a radio.
+Mac. Xcode has built the package as a part of the app.
 
 ## Differences from the Kotlin code
 
@@ -215,5 +243,6 @@ Mac, nothing here was built for an iPhone, and nothing has talked to a radio.
   `Utterances`.
 - The checksum of a file is handed to `ModelStore` as a function, because SHA-256 comes
   from Apple's CryptoKit on an iPhone. The tests use one of their own.
-- Only the speech recognition models are known so far, and model files cannot be taken
-  from files that the user chooses.
+- The Kotlin app loads the speech engine when its node starts. Here the node runs from
+  the start, also without the voice model, and is told when the phone can speak and when
+  it no longer can.

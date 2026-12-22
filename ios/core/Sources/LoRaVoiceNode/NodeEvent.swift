@@ -62,6 +62,11 @@ public enum NodeEvent: Equatable, Sendable {
 
     // MARK: The mouth
 
+    /// The phone has what it needs to speak, or no longer: the model of the voices can arrive and go while the
+    /// node runs. Until this says otherwise it has it, unless it cannot speak at all. Without it the node is a
+    /// text-only node, as on a phone that cannot speak.
+    case mouth(isReady: Bool)
+
     /// What became of ``NodeEffect/speak(utterance:text:voice:)``. Not needed after
     /// ``NodeEffect/stopSpeaking(utterance:)``, and ignored then.
     case spoken(utterance: Int, SpeechResult)

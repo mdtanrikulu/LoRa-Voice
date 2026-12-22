@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1217FF9D8E9F24175E8B339B /* PhoneMouth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61D6450AAF73111601C94AAC /* PhoneMouth.swift */; };
 		218E056DEDF5F9E71234486E /* Drawings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79F465E4A00C711AB408A436 /* Drawings.swift */; };
 		331E258316422E89E1B50C6B /* PhoneModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA413E2AA1E1B0E63B250D98 /* PhoneModels.swift */; };
 		36CAF11F1784F8EE38F6BF9D /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FEB7269E90637A237E63142 /* Components.swift */; };
@@ -16,8 +17,10 @@
 		41767EBF04436485EDB4CF68 /* BluetoothLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = D180DA899CE422038288F568 /* BluetoothLink.swift */; };
 		42720071811C77A077F5DB91 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A22FE7CD4C63B0C9BD31BD3E /* WelcomeView.swift */; };
 		52CBC3445D2E89A7B6BB422E /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A312E2FE020DF9C06FCF1867 /* Theme.swift */; };
+		57F52A62452999321AD8E206 /* models.json in Resources */ = {isa = PBXBuildFile; fileRef = 1C910EA23CEA96BB08341870 /* models.json */; };
 		5850B2D1D6BA33F222A5977F /* hearing-models.json in Resources */ = {isa = PBXBuildFile; fileRef = 45F8D4FF76FE6C0975E3588C /* hearing-models.json */; };
 		6D6161C21013A472FB784B97 /* LoRaVoiceNode in Frameworks */ = {isa = PBXBuildFile; productRef = 3004E2706401C1ABDCA9815D /* LoRaVoiceNode */; };
+		6D89A43424D28A3407891256 /* VoiceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A5F6E032DBDF4A96D1A79A2 /* VoiceView.swift */; };
 		7F97A7B70115C0F6CD677225 /* MoonshineVoice in Frameworks */ = {isa = PBXBuildFile; productRef = 713965FFD0B980C710530670 /* MoonshineVoice */; };
 		8396D700A499DE38F119367B /* ModelsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC1DD0ABA5AA4BA394660AA2 /* ModelsView.swift */; };
 		8450892DCC154BD9D6528A8A /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7F43176C6641D3AEFEBF72C /* SettingsView.swift */; };
@@ -32,10 +35,13 @@
 		C6665B88A2A7F51AE72662F7 /* SwipeBack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A694C9C535A44270F870E45 /* SwipeBack.swift */; };
 		CCAFC50089A1DED545145713 /* TalkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29E08624D0688E422AC8CCE2 /* TalkView.swift */; };
 		DA2219071C791E34BE79A419 /* PhoneEar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FC81D8D6648BF04BB21B48D /* PhoneEar.swift */; };
+		DAAF9A4986C6EC080A2D08E3 /* Sound.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E2B5E0306008F5CF82E07E /* Sound.swift */; };
 		DF73318F8C4226F33528A17C /* Microphone.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0A27C5AF4CEEDE12A5F63B5 /* Microphone.swift */; };
+		E3FC7CE43F05B391FFC51ACC /* PhoneRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8932A520F095BA20C933494A /* PhoneRecorder.swift */; };
 		ECB5F422CB8952383491752F /* LoRaVoiceListening in Frameworks */ = {isa = PBXBuildFile; productRef = 4F8D6DD3C43342D24A6E0DBA /* LoRaVoiceListening */; };
 		F1158B351A299C96CB6C2461 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F67C9863F4927B13A38F5A63 /* Assets.xcassets */; };
 		F86E50EC31FA6D2970AC4E18 /* TalkButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77B93DB0EC058E6F1A420C7 /* TalkButton.swift */; };
+		FA1318AEB162B53DC5917490 /* LoRaVoiceSpeech in Frameworks */ = {isa = PBXBuildFile; productRef = 57C3F044C07BE3044FE57339 /* LoRaVoiceSpeech */; };
 		FAFCEBCF713916EEE93A85E1 /* Overpass-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 268186CD9B9F91BC5B8C5949 /* Overpass-OFL.txt */; };
 /* End PBXBuildFile section */
 
@@ -43,20 +49,25 @@
 		0399C7491D5F8910D40AA769 /* Conversation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Conversation.swift; sourceTree = "<group>"; };
 		0CCFC3F92CE3C198D3DD928D /* Screen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screen.swift; sourceTree = "<group>"; };
 		0FEB7269E90637A237E63142 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		1C910EA23CEA96BB08341870 /* models.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = models.json; sourceTree = "<group>"; };
 		268186CD9B9F91BC5B8C5949 /* Overpass-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Overpass-OFL.txt"; sourceTree = "<group>"; };
 		29E08624D0688E422AC8CCE2 /* TalkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TalkView.swift; sourceTree = "<group>"; };
 		2BD632E216EFBEE9C4A05242 /* LoRaVoiceApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoRaVoiceApp.swift; sourceTree = "<group>"; };
 		3A3F20882EFEE52BF230355F /* LoRaVoice.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LoRaVoice.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		3A5F6E032DBDF4A96D1A79A2 /* VoiceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceView.swift; sourceTree = "<group>"; };
 		3BBE954429F40A7882253F5B /* Overpass.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Overpass.ttf; sourceTree = "<group>"; };
 		45F8D4FF76FE6C0975E3588C /* hearing-models.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "hearing-models.json"; sourceTree = "<group>"; };
 		4C9FF652F3A839F7A1B33C70 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		61D6450AAF73111601C94AAC /* PhoneMouth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneMouth.swift; sourceTree = "<group>"; };
 		6FC81D8D6648BF04BB21B48D /* PhoneEar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneEar.swift; sourceTree = "<group>"; };
 		79F465E4A00C711AB408A436 /* Drawings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Drawings.swift; sourceTree = "<group>"; };
 		887EB14E6C4FECEB2DA2D658 /* RadioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioView.swift; sourceTree = "<group>"; };
+		8932A520F095BA20C933494A /* PhoneRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneRecorder.swift; sourceTree = "<group>"; };
 		9A694C9C535A44270F870E45 /* SwipeBack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeBack.swift; sourceTree = "<group>"; };
 		A22FE7CD4C63B0C9BD31BD3E /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
 		A312E2FE020DF9C06FCF1867 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		B0A27C5AF4CEEDE12A5F63B5 /* Microphone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Microphone.swift; sourceTree = "<group>"; };
+		B7E2B5E0306008F5CF82E07E /* Sound.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sound.swift; sourceTree = "<group>"; };
 		BC1DD0ABA5AA4BA394660AA2 /* ModelsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelsView.swift; sourceTree = "<group>"; };
 		C77B93DB0EC058E6F1A420C7 /* TalkButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TalkButton.swift; sourceTree = "<group>"; };
 		C7F43176C6641D3AEFEBF72C /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
@@ -79,6 +90,7 @@
 				6D6161C21013A472FB784B97 /* LoRaVoiceNode in Frameworks */,
 				390B15BFA811EBC34FD60744 /* LoRaVoiceRadio in Frameworks */,
 				C160C8A03AC0392357BE45D5 /* LoRaVoiceProtocol in Frameworks */,
+				FA1318AEB162B53DC5917490 /* LoRaVoiceSpeech in Frameworks */,
 				7F97A7B70115C0F6CD677225 /* MoonshineVoice in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -94,6 +106,7 @@
 				3BBE954429F40A7882253F5B /* Overpass.ttf */,
 				CC18FC9775E165B1F4C91576 /* OverpassMono.ttf */,
 				45F8D4FF76FE6C0975E3588C /* hearing-models.json */,
+				1C910EA23CEA96BB08341870 /* models.json */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -112,13 +125,17 @@
 				D496E76682E9A66270C7F0EF /* PeopleView.swift */,
 				6FC81D8D6648BF04BB21B48D /* PhoneEar.swift */,
 				DA413E2AA1E1B0E63B250D98 /* PhoneModels.swift */,
+				61D6450AAF73111601C94AAC /* PhoneMouth.swift */,
+				8932A520F095BA20C933494A /* PhoneRecorder.swift */,
 				887EB14E6C4FECEB2DA2D658 /* RadioView.swift */,
 				0CCFC3F92CE3C198D3DD928D /* Screen.swift */,
 				C7F43176C6641D3AEFEBF72C /* SettingsView.swift */,
+				B7E2B5E0306008F5CF82E07E /* Sound.swift */,
 				9A694C9C535A44270F870E45 /* SwipeBack.swift */,
 				C77B93DB0EC058E6F1A420C7 /* TalkButton.swift */,
 				29E08624D0688E422AC8CCE2 /* TalkView.swift */,
 				A312E2FE020DF9C06FCF1867 /* Theme.swift */,
+				3A5F6E032DBDF4A96D1A79A2 /* VoiceView.swift */,
 				A22FE7CD4C63B0C9BD31BD3E /* WelcomeView.swift */,
 			);
 			name = LoRaVoice;
@@ -166,6 +183,7 @@
 				3004E2706401C1ABDCA9815D /* LoRaVoiceNode */,
 				0062389D8659A17ABEE6BE3F /* LoRaVoiceRadio */,
 				B6A9D646BAD537139DD214CD /* LoRaVoiceProtocol */,
+				57C3F044C07BE3044FE57339 /* LoRaVoiceSpeech */,
 				713965FFD0B980C710530670 /* MoonshineVoice */,
 			);
 			productName = LoRaVoice;
@@ -198,6 +216,7 @@
 			mainGroup = 763B53F126C9312976740BFA;
 			packageReferences = (
 				D9754D9207A2EC6E5E310995 /* XCLocalSwiftPackageReference "../core" */,
+				1336A40A8EA89570C9095046 /* XCLocalSwiftPackageReference "../../native" */,
 				776FF6EFD9413D0F785AF213 /* XCRemoteSwiftPackageReference "moonshine-swift" */,
 			);
 			productRefGroup = 90165C66FCBDCEA1EDB4496E /* Products */;
@@ -219,6 +238,7 @@
 				B7C3183DF68DFA9316B7AB88 /* Overpass.ttf in Resources */,
 				BB06AAA67F9EE4A9BD4829FC /* OverpassMono.ttf in Resources */,
 				5850B2D1D6BA33F222A5977F /* hearing-models.json in Resources */,
+				57F52A62452999321AD8E206 /* models.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -240,13 +260,17 @@
 				9F2F5E60B87EB7D5473B2146 /* PeopleView.swift in Sources */,
 				DA2219071C791E34BE79A419 /* PhoneEar.swift in Sources */,
 				331E258316422E89E1B50C6B /* PhoneModels.swift in Sources */,
+				1217FF9D8E9F24175E8B339B /* PhoneMouth.swift in Sources */,
+				E3FC7CE43F05B391FFC51ACC /* PhoneRecorder.swift in Sources */,
 				9BC6A5164A213E3F8670D83D /* RadioView.swift in Sources */,
 				38FEB82B6401593C7BFFDD55 /* Screen.swift in Sources */,
 				8450892DCC154BD9D6528A8A /* SettingsView.swift in Sources */,
+				DAAF9A4986C6EC080A2D08E3 /* Sound.swift in Sources */,
 				C6665B88A2A7F51AE72662F7 /* SwipeBack.swift in Sources */,
 				F86E50EC31FA6D2970AC4E18 /* TalkButton.swift in Sources */,
 				CCAFC50089A1DED545145713 /* TalkView.swift in Sources */,
 				52CBC3445D2E89A7B6BB422E /* Theme.swift in Sources */,
+				6D89A43424D28A3407891256 /* VoiceView.swift in Sources */,
 				42720071811C77A077F5DB91 /* WelcomeView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -290,7 +314,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -384,7 +408,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -416,6 +440,10 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
+		1336A40A8EA89570C9095046 /* XCLocalSwiftPackageReference "../../native" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../../native;
+		};
 		D9754D9207A2EC6E5E310995 /* XCLocalSwiftPackageReference "../core" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../core;
@@ -445,6 +473,10 @@
 		4F8D6DD3C43342D24A6E0DBA /* LoRaVoiceListening */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = LoRaVoiceListening;
+		};
+		57C3F044C07BE3044FE57339 /* LoRaVoiceSpeech */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LoRaVoiceSpeech;
 		};
 		713965FFD0B980C710530670 /* MoonshineVoice */ = {
 			isa = XCSwiftPackageProductDependency;

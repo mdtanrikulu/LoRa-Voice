@@ -485,6 +485,86 @@ final class VoiceNodeTests: XCTestCase {
         XCTAssertEqual(mesh.sent.single?.isProfile, true)
     }
 
+    func testWithoutWhatItSpeaksWithTheNodeIsATextOnlyNodeUntilThatArrives() {
+        let ann = person(annId, voice: testVoice(1), sharing: .everyone)
+        let me = person(bobId)
+        me.tell(.mouth(isReady: false))
+        world.settle()
+        XCTAssertFalse(me.node.canSpeak)
+        ann.ear.say("one")
+        world.advance(by: 60_000)
+        // Shown and not spoken, which is nothing to mark, and nobody is asked for a voice.
+        XCTAssertEqual(me.node.messages.single?.text, "one")
+        XCTAssertEqual(me.node.messages.single?.isUnspoken, false)
+        XCTAssertTrue(me.mouth.texts.isEmpty)
+        XCTAssertFalse(mesh.sent.contains(where: \.isRequest))
+        XCTAssertNil(me.node.wakeAt)
+
+        me.tell(.mouth(isReady: true))
+        XCTAssertTrue(me.node.canSpeak)
+        world.advance(by: 60_000)
+        // What came before is not made up for.
+        XCTAssertTrue(me.mouth.texts.isEmpty)
+        ann.ear.say("two")
+        world.advance(by: 60_000)
+        XCTAssertEqual(me.mouth.texts, ["two"])
+        XCTAssertEqual(me.mouth.spoken.single?.voice, testVoice(1).embedding())
+    }
+
+    func testWhatWaitsToBeSpokenIsGivenUpWhenThePhoneCanNoLongerSpeak() throws {
+        let me = person(annId, millisPerMessage: 5_000)
+        world.settle()
+        me.hear("one")
+        world.advance(by: 11_000)
+        me.hear("two")
+        me.hear("three", from: carolId)
+        world.settle()
+        XCTAssertEqual(me.node.sound.speaking, me.node.messages.first?.id)
+        me.tell(.mouth(isReady: false))
+        // The one that was being spoken is cut off, and all three are marked.
+        XCTAssertNil(me.node.sound.speaking)
+        XCTAssertNil(me.node.sound.speakingFor)
+        XCTAssertTrue(me.effects.contains { if case .stopSpeaking = $0 { return true } else { return false } })
+        XCTAssertEqual(me.node.messages.map(\.isUnspoken), [true, true, true])
+        world.advance(by: 120_000)
+        XCTAssertEqual(me.mouth.texts, ["one"])
+        XCTAssertNil(me.node.wakeAt)
+
+        // Asked for by hand, they are spoken once the phone can speak again, and not before.
+        me.tell(.speakAgain(id: try XCTUnwrap(me.node.messages.last?.id)))
+        world.advance(by: 60_000)
+        XCTAssertEqual(me.mouth.texts, ["one"])
+        me.tell(.mouth(isReady: true))
+        me.tell(.speakAgain(id: try XCTUnwrap(me.node.messages.last?.id)))
+        world.advance(by: 60_000)
+        XCTAssertEqual(me.mouth.texts, ["one", "three"])
+        XCTAssertEqual(me.node.messages.map(\.isUnspoken), [true, true, false])
+    }
+
+    func testAPhoneThatCannotSpeakNowForgetsThatSpeakingFailedOrWasBlocked() {
+        let me = person(annId)
+        world.settle()
+        me.mouth.isBlocked = true
+        me.hear("one")
+        world.advance(by: 20_000)
+        XCTAssertTrue(me.node.sound.isBlocked)
+        me.tell(.mouth(isReady: false))
+        XCTAssertFalse(me.node.sound.isBlocked)
+        XCTAssertNil(me.node.wakeAt)
+        let attempts = me.mouth.attempts
+        world.advance(by: 120_000)
+        XCTAssertEqual(me.mouth.attempts, attempts)
+
+        me.mouth.isBlocked = false
+        me.mouth.failures = 1
+        me.tell(.mouth(isReady: true))
+        me.hear("two")
+        world.advance(by: 20_000)
+        XCTAssertEqual(me.node.sound.problem, .speakingFailed)
+        me.tell(.mouth(isReady: false))
+        XCTAssertNil(me.node.sound.problem)
+    }
+
     func testWithoutAMicrophoneEverythingElseWorks() {
         let me = person(annId, canListen: false)
         world.settle()

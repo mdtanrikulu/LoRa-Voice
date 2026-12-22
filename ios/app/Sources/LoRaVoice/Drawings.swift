@@ -287,6 +287,52 @@ struct VoicePrint: View {
     }
 }
 
+/// A stroke around a circle for each tenth of a second, as long as it was loud. While the voice is being made
+/// the strokes are all long, and light goes round them.
+struct RecordingRing: View {
+    let heard: [Float]
+    let isComputing: Bool
+    /// The part of the circle that is lit, or nil for as much as was heard.
+    let share: Double?
+
+    var body: some View {
+        Canvas { context, canvas in
+            draw(in: context, size: canvas)
+        }
+        .accessibilityHidden(true)
+    }
+
+    // Every step says its type: left to itself, the compiler takes too long over sums like these.
+    private func draw(in context: GraphicsContext, size: CGSize) {
+        let count: Int = VoiceRecording.ringSize
+        let unit: CGFloat = min(size.width, size.height) / 200
+        let centre = CGPoint(x: size.width / 2, y: size.height / 2)
+        context.fill(Path(circleAt: centre, radius: 30 * unit), with: .color(Brand.hollow))
+        let lit: Double = (share ?? Double(heard.count) / Double(count)) * Double(count)
+        let base: CGFloat = 62
+        let reach: CGFloat = 34
+        let style = roundLine(2.4 * unit)
+        let start: CGFloat = base * unit
+        for index in 0..<count {
+            // Speech seldom fills a third of what the microphone can take.
+            let loudness: CGFloat? = index < heard.count ? CGFloat(min(heard[index] * 3, 1)) : nil
+            let silent: CGFloat = isComputing ? 1 : 0
+            let level: CGFloat = 8.5 + 6.5 * (loudness ?? silent)
+            let turn: CGFloat = CGFloat(index) / CGFloat(count)
+            let angle: CGFloat = (turn - 0.25) * 2 * CGFloat.pi
+            let across: CGFloat = cos(angle)
+            let down: CGFloat = sin(angle)
+            let tip: CGFloat = (base + (level / 7.5 - 1) * reach) * unit
+            let stroke = Path(
+                from: CGPoint(x: centre.x + across * start, y: centre.y + down * start),
+                to: CGPoint(x: centre.x + across * tip, y: centre.y + down * tip)
+            )
+            let color: Color = Double(index) < lit ? Brand.sun : Brand.lineOnDark
+            context.stroke(stroke, with: .color(color), style: style)
+        }
+    }
+}
+
 /// A small round picture of a voice, to tell speakers apart at a glance.
 struct VoiceAvatar: View {
     let levels: [Int]

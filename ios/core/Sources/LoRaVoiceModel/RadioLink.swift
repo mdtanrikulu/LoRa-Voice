@@ -1,4 +1,5 @@
 import Foundation
+import LoRaVoiceProtocol
 
 /// A radio that Bluetooth found nearby.
 public struct FoundRadio: Equatable, Identifiable, Sendable {
@@ -109,6 +110,12 @@ public protocol SettingsStore: AnyObject {
 
     /// The ISO 639 code of the language that the user speaks, or nil before one was chosen.
     var language: String? { get set }
+
+    /// Whom the user gives their voice to. Nobody, until they say otherwise.
+    var sharing: SharingMode { get set }
+
+    /// The nodes that the user chose to give their voice to.
+    var chosenNodes: Set<NodeId> { get set }
 }
 
 /// Settings in the place that the phone gives every app for them.
@@ -150,6 +157,17 @@ public final class StoredSettings: SettingsStore {
     public var language: String? {
         get { defaults.string(forKey: "language") }
         set { defaults.set(newValue, forKey: "language") }
+    }
+
+    public var sharing: SharingMode {
+        // Whatever cannot be read must never turn into sharing.
+        get { defaults.string(forKey: "sharing").flatMap(SharingMode.init(rawValue:)) ?? .nobody }
+        set { defaults.set(newValue.rawValue, forKey: "sharing") }
+    }
+
+    public var chosenNodes: Set<NodeId> {
+        get { Set((defaults.stringArray(forKey: "sharing.chosen") ?? []).compactMap(NodeId.parse)) }
+        set { defaults.set(newValue.map(\.description).sorted(), forKey: "sharing.chosen") }
     }
 }
 

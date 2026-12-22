@@ -1,0 +1,51 @@
+{
+  "$schema": "schema/models.schema.json",
+  "models": [
+    {
+      "id": 1,
+      "name": "zonos3-mini",
+      "description": "ZONOS3-Mini with the MECT-B2 (ownmect_s2) speaker encoder",
+      "dimension": 192,
+      "normalise": false,
+      "license": "Apache-2.0",
+      "homepage": "https://github.com/Zyphra/ZONOS3-Mini",
+      "engine_commit": "77a3bafdeb2eb2b99d1c15d2bf3339b6062bfc74",
+      "neutral_voice": {
+        "source": "ZONOS3-Mini default voice AmericanFemale, https://github.com/Zyphra/ZONOS3-Mini/tree/77a3bafdeb2eb2b99d1c15d2bf3339b6062bfc74/assets/default_voices",
+        "license": "MIT",
+        "packet_hex": "4c560201010002c0db24ec3d6a98777b16b769c89b5a694b687d469b82b98a648797ab77858cc6388ab8164949984b57eb962a7558657ab844e625c8b7b3377a6a5a6664779b79a7bb6a66987b88a783485466a7887a4788778677a86995a69f9d6c6ac688c55e8caa48669ab863ff09"
+      },
+      "files": [
+        {
+          "role": "backbone",
+          "name": "backbone-ptq-out8.gguf",
+          "url": "https://github.com/mdtanrikulu/LoRa-Voice/releases/download/models-1/backbone-ptq-out8.gguf",
+          "size": 623809920,
+          "sha256": "8b7edefb15f1f173b2e064cff54ce768f4c46ce969f8bea014f9affec6afabfc",
+          "made_from": {
+            "url": "https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/2921b8821772b0bd10a04456863d21abf9d2f283/gguf/backbone-ptq.gguf",
+            "sha256": "66fceb6d73a8c30bde80249e4112bb308380ab7f3384fa11c8e4048115e4ceec"
+          }
+        },
+        {
+          "role": "decoder",
+          "name": "zac-keep2-q8.gguf",
+          "url": "https://github.com/mdtanrikulu/LoRa-Voice/releases/download/models-1/zac-keep2-q8.gguf",
+          "size": 198286720,
+          "sha256": "6e12a87dce961e42d6a680f7359ef1f77b70d7a1249a6ba8bc1d92c2c33e4fcc",
+          "made_from": {
+            "url": "https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/2921b8821772b0bd10a04456863d21abf9d2f283/gguf/zac-keep2.gguf",
+            "sha256": "834e5b70b88294afc3c702a478487e0664dcc6b574c16fc6167d72444aabeafd"
+          }
+        },
+        {
+          "role": "speaker-encoder",
+          "name": "spk-encoder.gguf",
+          "url": "https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/2921b8821772b0bd10a04456863d21abf9d2f283/gguf/spk-encoder.gguf",
+          "size": 45385728,
+          "sha256": "9539f340b70be246005403b9c254732e180e85e0b3c57fb1973f0d6bc6c59bdc"
+        }
+      ]
+    }
+  ]
+}

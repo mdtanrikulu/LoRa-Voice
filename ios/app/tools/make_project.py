@@ -20,8 +20,13 @@ APP = Path(__file__).resolve().parent.parent
 SOURCES = APP / "Sources" / "LoRaVoice"
 RESOURCES = APP / "Resources"
 PROJECT = APP / "LoRaVoice.xcodeproj" / "project.pbxproj"
-# What the app uses of ../core.
-PRODUCTS = ["LoRaVoiceModel", "LoRaVoiceListening", "LoRaVoiceNode", "LoRaVoiceRadio", "LoRaVoiceProtocol"]
+# What the app uses of the packages of this repository: where each one is, seen from here, and its products.
+# ../../native is the speech engine. Its sources are fetched once with native/tools/fetch_engine.py.
+LOCAL = [
+    ("../core", ["LoRaVoiceModel", "LoRaVoiceListening", "LoRaVoiceNode", "LoRaVoiceRadio", "LoRaVoiceProtocol"]),
+    ("../../native", ["LoRaVoiceSpeech"]),
+]
+PRODUCTS = [product for _, products in LOCAL for product in products]
 # What it uses from elsewhere: the product, where its package is, and the one version of it that is used.
 REMOTE = [("MoonshineVoice", "https://github.com/moonshine-ai/moonshine-swift", "0.1.6")]
 
@@ -34,6 +39,12 @@ def ident(key: str) -> str:
 def quoted(name: str) -> str:
     """A name as the project file writes it: in quotes unless it is made of plain signs only."""
     return name if re.fullmatch(r"[A-Za-z0-9_./$]+", name) else f'"{name}"'
+
+
+def local_ident(path: str) -> str:
+    """The identifier of a package of this repository. The first one keeps the identifier it had when it was
+    the only one, so that the project does not change for those who have it open."""
+    return ident("package") if path == LOCAL[0][0] else ident("package:" + path)
 
 
 def package_name(url: str) -> str:
@@ -90,7 +101,7 @@ def project() -> str:
     files = sorted(path.name for path in SOURCES.glob("*.swift"))
     if not files:
         sys.exit(f"no Swift files in {SOURCES}")
-    # The fonts, their licence, the list of models, and the pictures and colours that iOS itself shows: the icon
+    # The fonts, their licence, the lists of models, and the pictures and colours that iOS itself shows: the icon
     # and the launch screen.
     resources = sorted(path.name for path in RESOURCES.iterdir() if not path.name.startswith("."))
     products = PRODUCTS + [product for product, _, _ in REMOTE]
@@ -102,7 +113,8 @@ def project() -> str:
         "ENABLE_STRICT_OBJC_MSGSEND": "YES",
         "ENABLE_USER_SCRIPT_SANDBOXING": "YES",
         "GCC_NO_COMMON_BLOCKS": "YES",
-        "IPHONEOS_DEPLOYMENT_TARGET": "16.0",
+        # The speech engine needs 16.4: see native/Package.swift.
+        "IPHONEOS_DEPLOYMENT_TARGET": "16.4",
         "SDKROOT": "iphoneos",
         "STRING_CATALOG_GENERATE_SYMBOLS": "YES",
     }
@@ -248,10 +260,9 @@ def project() -> str:
     out.append(f'{t}\tcompatibilityVersion = "Xcode 15.0";\n{t}\tdevelopmentRegion = en;\n')
     out.append(f"{t}\thasScannedForEncodings = 0;\n{t}\tknownRegions = (\n{t}\t\ten,\n{t}\t\tBase,\n{t}\t);\n")
     out.append(f"{t}\tmainGroup = {ident('group:main')};\n")
-    out.append(
-        f"{t}\tpackageReferences = (\n{t}\t\t{ident('package')} "
-        f'/* XCLocalSwiftPackageReference "../core" */,\n'
-    )
+    out.append(f"{t}\tpackageReferences = (\n")
+    for path, _ in LOCAL:
+        out.append(f'{t}\t\t{local_ident(path)} /* XCLocalSwiftPackageReference "{path}" */,\n')
     for _, url, _ in REMOTE:
         out.append(
             f"{t}\t\t{ident('package:' + url)} "
@@ -305,10 +316,11 @@ def project() -> str:
     out.append("/* End XCConfigurationList section */\n\n")
 
     out.append("/* Begin XCLocalSwiftPackageReference section */\n")
-    out.append(
-        f'{t}{ident("package")} /* XCLocalSwiftPackageReference "../core" */ = {{\n'
-        f"{t}\tisa = XCLocalSwiftPackageReference;\n{t}\trelativePath = ../core;\n{t}}};\n"
-    )
+    for path, _ in LOCAL:
+        out.append(
+            f'{t}{local_ident(path)} /* XCLocalSwiftPackageReference "{path}" */ = {{\n'
+            f"{t}\tisa = XCLocalSwiftPackageReference;\n{t}\trelativePath = {quoted(path)};\n{t}}};\n"
+        )
     out.append("/* End XCLocalSwiftPackageReference section */\n\n")
 
     out.append("/* Begin XCRemoteSwiftPackageReference section */\n")

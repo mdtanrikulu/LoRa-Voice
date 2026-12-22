@@ -155,13 +155,16 @@ struct RadioView: View {
             } else {
                 TitleBlock(title: "Choose your radio", text: "The name is on its screen, or on the label on its back.")
                 VStack(spacing: 10) {
+                    // Read here and not inside the loop: see `SharingChoice`.
+                    let inUse = model.radioInUse?.id
+                    let chosenId = chosen?.id
                     ForEach(model.nearby) { radio in
                         // The radio that the app is connected to does not show itself to a search.
-                        let isInUse = radio.id == model.radioInUse?.id
+                        let isInUse = radio.id == inUse
                         ChoiceRow(
                             Texts.name(of: radio),
                             detail: isInUse ? "Connected" : Texts.signal(strength: radio.strength),
-                            isSelected: radio.id == chosen?.id
+                            isSelected: radio.id == chosenId
                         ) {
                             if isInUse {
                                 Badge(icon: .check, back: Brand.green, tint: .white, size: 28)

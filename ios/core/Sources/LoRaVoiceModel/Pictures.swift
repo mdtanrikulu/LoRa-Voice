@@ -69,6 +69,7 @@ public enum Pictures {
     /// The small pictures on buttons and next to text, each drawn on a square of 24.
     public enum Icon: CaseIterable, Sendable {
         case again
+        case arrow
         case back
         case check
         case key
@@ -78,9 +79,11 @@ public enum Pictures {
         case mic
         case micOff
         case people
+        case play
         case radio
         case reply
         case send
+        case stop
         case tune
         case warning
         case wifi
@@ -89,6 +92,8 @@ public enum Pictures {
             switch self {
             case .again:
                 return "M4,12 a8,8 0 0 1 14,-5 l2,2 M20,5 v4 h-4 M20,12 a8,8 0 0 1 -14,5 l-2,-2 M4,19 v-4 h4"
+            case .arrow:
+                return "M5,12 h14 M13,6 l6,6 -6,6"
             case .back:
                 return "M20,12 H4 M10,6 L4,12 L10,18"
             case .check:
@@ -113,6 +118,8 @@ public enum Pictures {
             case .people:
                 return "M6,8 a3,3 0 1 0 6,0 a3,3 0 1 0 -6,0 z M3,19 v-1 a4,4 0 0 1 4,-4 h4 a4,4 0 0 1 4,4 v1 "
                     + "M16,5.2 a3,3 0 0 1 0,5.6 M18,14.2 a4,4 0 0 1 3,3.8 v1"
+            case .play:
+                return "M8,5 l11,7 -11,7 z"
             case .radio:
                 return "M9,9 h6 a2,2 0 0 1 2,2 v8 a2,2 0 0 1 -2,2 h-6 a2,2 0 0 1 -2,-2 v-8 a2,2 0 0 1 2,-2 z "
                     + "M12,9 V3 M10,13 h4"
@@ -120,6 +127,8 @@ public enum Pictures {
                 return "M10,7 L5,12 L10,17 M5,12 h9 a5,5 0 0 1 5,5 v1"
             case .send:
                 return "M3,4 L22,12 L3,20 V14 L15,12 L3,10 Z"
+            case .stop:
+                return "M9,7 h6 a2,2 0 0 1 2,2 v6 a2,2 0 0 1 -2,2 h-6 a2,2 0 0 1 -2,-2 v-6 a2,2 0 0 1 2,-2 z"
             case .tune:
                 return "M4,7 h10 M18,7 h2 M4,17 h2 M10,17 h10 M14,7 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 z "
                     + "M6,17 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 z"
@@ -132,7 +141,7 @@ public enum Pictures {
 
         /// Filled, and not drawn as a line.
         public var isFilled: Bool {
-            self == .send
+            self == .send || self == .play || self == .stop
         }
 
         /// How wide its line is, on the square of 24.

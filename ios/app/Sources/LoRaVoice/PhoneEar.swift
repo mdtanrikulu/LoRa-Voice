@@ -2,6 +2,7 @@ import Foundation
 import LoRaVoiceListening
 import LoRaVoiceModel
 import LoRaVoiceNode
+import LoRaVoiceProtocol
 
 /// The microphone and the speech recognition of this phone.
 ///
@@ -34,6 +35,16 @@ final class PhoneEar: Ear {
     private var recording: Int?
     private var chunker = Chunker()
     private var intake = Intake()
+    /// Whether the gate was open when the piece before this one ended.
+    private var wasOpen = true
+
+    /// Closed while the phone itself speaks, and for a moment after: what the microphone hears then is not the
+    /// user.
+    private let gate: HalfDuplexGate
+
+    init(gate: HalfDuplexGate) {
+        self.gate = gate
+    }
 
     // On `work`.
     /// The recogniser stays loaded for as long as it is for the same model, also while the microphone fails.
@@ -107,6 +118,7 @@ final class PhoneEar: Ear {
         recording = number
         chunker = Chunker()
         intake = Intake()
+        wasOpen = gate.isMicrophoneOpen
         audioLock.unlock()
         do {
             try microphone.start(
@@ -188,8 +200,11 @@ final class PhoneEar: Ear {
             backlogLock.lock()
             let hasRoom = backlog < Audio.queuedChunks
             backlogLock.unlock()
-            // Nothing plays while this version listens, so all of it may be used.
-            for recorded in intake.take(chunk, isUsable: true, hasRoom: hasRoom) {
+            // Of use only if the phone was silent from its beginning to its end.
+            let isOpen = gate.isMicrophoneOpen
+            let isUsable = wasOpen && isOpen
+            wasOpen = isOpen
+            for recorded in intake.take(chunk, isUsable: isUsable, hasRoom: hasRoom) {
                 hand(recorded, number)
             }
         }

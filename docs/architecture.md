@@ -10,12 +10,13 @@ the [design decisions](decisions/README.md).
 
 ```
                      core/   specification, test vectors, model registry
-                       │     (implemented and tested by both platforms)
-         ┌─────────────┴─────────────┐
-     python/                      android/
-     command-line app, library    app with a foreground service
-         │ ctypes                    │ JNI
-         └─────────────┬─────────────┘
+                       │     (implemented and tested by every platform)
+         ┌─────────────┼───────────────────────────┐
+     python/        android/                      ios/
+     command-line   app with a                    app, built
+     app, library   foreground service            with Xcode
+         │ ctypes      │ JNI                       │ Swift package
+         └─────────────┼───────────────────────────┘
                     native/  speech synthesis and speaker encoder (C interface)
                        │
                   ZONOS3-Mini engine (fetched at build time)
@@ -23,14 +24,16 @@ the [design decisions](decisions/README.md).
 
 `core/` depends on nothing. `native/` knows nothing about radios or the protocol. The
 platforms share no code apart from `native/`, which is what keeps the specification
-honest: two independent implementations have to agree with the same test files.
+honest: independent implementations have to agree with the same test files.
 
 `ios/core/` is the protocol once more, in Swift and tested with the same files, and the
 node of the Android app as a state machine. It also has a client for Meshtastic radios
 of its own, since Meshtastic's libraries do not cover Swift, the handling of model
 files, and a model of what the screens show. `ios/app/` adds Bluetooth, the microphone,
-Moonshine and the screens, which follow the design of the Android app. It listens and
-does not speak yet ([decision 9](decisions/0009-iphone-app-in-swift.md)).
+Moonshine, the loudspeaker and the screens, which follow the design of the Android app
+([decision 10](decisions/0010-iphone-app-in-swift.md)). It speaks with `native/` like
+the others: Xcode compiles the engine from a Swift package that names the same sources
+as the CMake build ([decision 11](decisions/0011-engine-as-swift-package.md)).
 
 `demo/` is a web page with its own small implementation of the protocol, tested with the
 same files. Its radio is simulated and its speech was made beforehand with `native/`.
@@ -93,8 +96,8 @@ is stripped of control characters and synthesiser markup, and caches are bounded
 
 | Level | What | Where |
 |---|---|---|
-| Contract | vectors and session scenarios | both platforms |
+| Contract | vectors and session scenarios | every platform, and the demo |
 | Unit | codec, splitter, text cleaning, gate, downloads | each part |
-| Integration | two nodes over a simulated lossy mesh | both platforms |
-| Speech | real models: speak, transcribe, compare | `native/`, `python/` |
+| Integration | two nodes over a simulated lossy mesh | every platform |
+| Speech | real models: speak, transcribe, compare | `native/`, `python/`; speak only: the Swift package of `native/` |
 | Hardware | radios, microphones, loudspeakers | [field test](field-test.md), by hand |

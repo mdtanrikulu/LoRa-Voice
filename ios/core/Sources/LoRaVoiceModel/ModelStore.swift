@@ -74,6 +74,43 @@ public struct ModelStore: Sendable {
         }
     }
 
+    /// Copies a file that the user chose and keeps it if it is a file of one of these models. Its size and its
+    /// checksum tell which one, since browsers and messengers change names. Returns whether it was one.
+    public func take(_ file: URL, among models: [SpeechModel]) throws -> Bool {
+        let size = Self.size(of: file)
+        let sameSize = models.flatMap { model in model.files.filter { $0.size == size }.map { (model, $0) } }
+        guard !sameSize.isEmpty else {
+            // Nothing of that size is wanted, which is known without copying it.
+            return false
+        }
+        try requireSpace(for: size)
+        let part = root.appendingPathComponent("import" + Self.partSuffix)
+        try? FileManager.default.removeItem(at: part)
+        let found: String
+        do {
+            try FileManager.default.copyItem(at: file, to: part)
+            found = try checksum(part)
+        } catch {
+            try? FileManager.default.removeItem(at: part)
+            throw InstallProblem.storage
+        }
+        guard let (model, known) = sameSize.first(where: { $0.1.sha256 == found }) else {
+            try? FileManager.default.removeItem(at: part)
+            return false
+        }
+        let place = location(of: known, in: model)
+        do {
+            try FileManager.default.createDirectory(at: directory(of: model), withIntermediateDirectories: true)
+            // A file of another size may be in its place. Within the directory of the models, moving is one step.
+            try? FileManager.default.removeItem(at: place)
+            try FileManager.default.moveItem(at: part, to: place)
+        } catch {
+            try? FileManager.default.removeItem(at: part)
+            throw InstallProblem.storage
+        }
+        return true
+    }
+
     // MARK: - For whoever installs
 
     /// Where a file is while it is on its way, in a directory that is there.

@@ -77,6 +77,101 @@ final class FakeSettings: SettingsStore {
     var channel = 0
     var isOnboarded = false
     var language: String?
+    var sharing = SharingMode.nobody
+    var chosenNodes: Set<NodeId> = []
+}
+
+/// The speech engine and the loudspeaker as a test plays them.
+final class FakeMouth: Mouth {
+    enum Asked: Equatable {
+        case speak(Int, String, voice: [Float], backbone: URL, decoder: URL)
+        case stop(Int)
+        case makeVoice(samples: Int, encoder: URL)
+        case close
+    }
+
+    var report: ((MouthEvent) -> Void)?
+    let isSupported: Bool
+    private(set) var asked: [Asked] = []
+
+    init(isSupported: Bool) {
+        self.isSupported = isSupported
+    }
+
+    func speak(utterance: Int, text: String, voice: [Float], backbone: URL, decoder: URL) {
+        asked.append(.speak(utterance, text, voice: voice, backbone: backbone, decoder: decoder))
+    }
+
+    func stop(utterance: Int) {
+        asked.append(.stop(utterance))
+    }
+
+    func makeVoice(of recording: [Float], encoder: URL) {
+        asked.append(.makeVoice(samples: recording.count, encoder: encoder))
+    }
+
+    func close() {
+        asked.append(.close)
+    }
+
+    func clear() {
+        asked = []
+    }
+
+    /// The utterances that it was asked to speak, with their texts.
+    var spoken: [(utterance: Int, text: String)] {
+        asked.compactMap { if case .speak(let utterance, let text, _, _, _) = $0 { return (utterance, text) } else { return nil } }
+    }
+}
+
+/// The recorder of the user's voice as a test plays it.
+final class FakeRecorder: Recorder {
+    enum Asked: Equatable {
+        case record
+        case finish
+        case cancel
+    }
+
+    var report: ((RecorderEvent) -> Void)?
+    private(set) var asked: [Asked] = []
+
+    func record() {
+        asked.append(.record)
+    }
+
+    func finish() {
+        asked.append(.finish)
+    }
+
+    func cancel() {
+        asked.append(.cancel)
+    }
+}
+
+/// The place of the user's voice as a test plays it.
+final class FakeVoices: VoiceStore {
+    struct Broken: Error {}
+
+    var stored: VoiceProfile?
+    var isBroken = false
+
+    func load() -> VoiceProfile? {
+        stored
+    }
+
+    func save(_ profile: VoiceProfile) throws {
+        if isBroken {
+            throw Broken()
+        }
+        stored = profile
+    }
+
+    func delete() throws {
+        if isBroken {
+            throw Broken()
+        }
+        stored = nil
+    }
 }
 
 /// The microphone and the speech recognition as a test plays them.
@@ -128,10 +223,12 @@ final class FakeShelf: ModelShelf {
     enum Asked: Equatable {
         case download([String])
         case cancel
+        case take([URL], for: [String])
         case delete(String)
     }
 
     var report: ((DownloadState) -> Void)?
+    var reportTaking: ((TakingState) -> Void)?
     /// The names of the models that are there.
     var installed: Set<String>
     private(set) var asked: [Asked] = []
@@ -140,16 +237,20 @@ final class FakeShelf: ModelShelf {
         self.installed = installed
     }
 
-    func isInstalled(_ model: HearingModel) -> Bool {
+    func isInstalled(_ model: SpeechModel) -> Bool {
         installed.contains(model.name)
     }
 
-    func directory(of model: HearingModel) -> URL {
+    func directory(of model: SpeechModel) -> URL {
         URL(fileURLWithPath: "/models/\(model.name)", isDirectory: true)
     }
 
-    func download(_ models: [HearingModel]) {
+    func download(_ models: [SpeechModel]) {
         asked.append(.download(models.map(\.name)))
+    }
+
+    func take(_ files: [URL], for models: [SpeechModel]) {
+        asked.append(.take(files, for: models.map(\.name)))
     }
 
     func cancelDownload() {
@@ -157,7 +258,7 @@ final class FakeShelf: ModelShelf {
         report?(.idle)
     }
 
-    func delete(_ model: HearingModel) {
+    func delete(_ model: SpeechModel) {
         asked.append(.delete(model.name))
         installed.remove(model.name)
     }
@@ -175,6 +276,23 @@ func testHearing(_ language: String, size: Int64 = 1_000) -> HearingModel {
     )
     return HearingModel(language: language, name: "hearing-\(language)", sizeClass: .small, files: [file])
 }
+
+/// The model that speaks, with three small files.
+let testVoiceModel: VoiceModel = {
+    func file(_ name: String, _ role: String, _ size: Int) -> String {
+        """
+        {"role": "\(role)", "name": "\(name)", "url": "https://models.example/voice/\(name)", "size": \(size),
+         "sha256": "\(String(repeating: "1", count: 64))"}
+        """
+    }
+    let neutral = testVoice(0).bytes.map { String(format: "%02x", $0) }.joined()
+    let json = """
+        {"models": [{"id": 1, "name": "voice-model", "neutral_voice": {"packet_hex": "\(neutral)"}, "files": [
+        \(file("backbone.gguf", "backbone", 6_000)), \(file("decoder.gguf", "decoder", 2_000)),
+        \(file("encoder.gguf", "speaker-encoder", 400))]}]}
+        """
+    return try! VoiceModel.read(from: Data(json.utf8))
+}()
 
 /// Time that passes only when a test says so.
 final class FakeWaker: Waker {
@@ -206,10 +324,13 @@ final class Desk {
     let settings: FakeSettings
     let waker = FakeWaker()
     let ear: FakeEar
+    let mouth: FakeMouth
+    let recorder = FakeRecorder()
+    let voices = FakeVoices()
     let shelf: FakeShelf
     private(set) lazy var model = AppModel(
-        link: link, settings: settings, waker: waker, ear: ear, shelf: shelf, neutralVoice: testVoice(0),
-        hearing: Desk.hearing, phoneLanguages: phoneLanguages
+        link: link, settings: settings, waker: waker, ear: ear, mouth: mouth, recorder: recorder, shelf: shelf,
+        voices: voices, voiceModel: testVoiceModel, hearing: Desk.hearing, phoneLanguages: phoneLanguages
     )
     private let phoneLanguages: [String]
     private(set) var changes = 0
@@ -218,14 +339,22 @@ final class Desk {
     ///   - settings: what an app before this one left behind, if there was one.
     ///   - microphone: whether the user allows the microphone.
     ///   - installed: the languages whose speech recognition is on the phone.
+    ///   - speech: whether the phone can run the speech engine, and whether the model for it is on the phone.
+    ///     Most tests are about a phone that cannot, which shows text and leaves everything else as it is.
+    ///   - voice: the user's own voice, if an app before this one left one behind.
     init(
         saved: SavedRadio? = nil, bluetooth: BluetoothState? = .on, settings: FakeSettings = FakeSettings(),
-        microphone: MicrophoneAccess = .allowed, installed: [String] = ["en"], phoneLanguages: [String] = []
+        microphone: MicrophoneAccess = .allowed, installed: [String] = ["en"], phoneLanguages: [String] = [],
+        speech: Speech = .unsupported, voice: VoiceProfile? = nil
     ) {
         self.settings = settings
         self.phoneLanguages = phoneLanguages
         ear = FakeEar(access: microphone)
-        shelf = FakeShelf(installed: Set(installed.map { "hearing-\($0)" }))
+        mouth = FakeMouth(isSupported: speech != .unsupported)
+        voices.stored = voice
+        shelf = FakeShelf(
+            installed: Set(installed.map { "hearing-\($0)" } + (speech == .ready ? [testVoiceModel.name] : []))
+        )
         if let saved {
             settings.radio = saved
         }
@@ -233,6 +362,12 @@ final class Desk {
         if let bluetooth {
             link.report?(.bluetooth(bluetooth))
         }
+    }
+
+    enum Speech {
+        case unsupported
+        case modelMissing
+        case ready
     }
 
     func feed(_ message: MeshWire.FromRadio) {

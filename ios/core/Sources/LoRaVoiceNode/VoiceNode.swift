@@ -63,10 +63,10 @@ public final class VoiceNode {
     /// Whether the user may speak instead of typing.
     public let canListen: Bool
 
-    /// False on a phone that cannot speak. The node is a text-only node then (section 8 of the specification) and
-    /// neither asks for voices nor needs any.
+    /// False on a phone that cannot speak, or cannot now. The node is a text-only node then (section 8 of the
+    /// specification) and neither asks for voices nor needs any.
     public var canSpeak: Bool {
-        prepare != nil
+        prepare != nil && isMouthReady
     }
 
     /// The latest messages, oldest first.
@@ -90,6 +90,8 @@ public final class VoiceNode {
     private var localNode: NodeId?
     private var shared = SharedVoice()
     private var isPaused = false
+    /// What the phone speaks with is there.
+    private var isMouthReady = true
     private var lastId = 0
 
     private var outgoing: [Outgoing] = []
@@ -181,6 +183,8 @@ public final class VoiceNode {
             listeningEnded(end, now)
         case .spoken(let utterance, let result):
             onSpoken(utterance, result, now)
+        case .mouth(let isReady):
+            mouthChanged(isReady)
         case .wake:
             break
         }
@@ -443,7 +447,7 @@ public final class VoiceNode {
     // MARK: - The mouth
 
     private func speakNext(_ now: Int64) {
-        guard let prepare, speaking == nil else {
+        guard let prepare, isMouthReady, speaking == nil else {
             return
         }
         while timeUntilUserIsDone(now) == nil, timeUntilNextAttempt(now) == nil, !isPaused, !talk.isHeld,
@@ -491,6 +495,26 @@ public final class VoiceNode {
         case .failed:
             giveUp(spoken.message)
             sound.problem = .speakingFailed
+        }
+    }
+
+    /// What the phone speaks with arrived, or is gone. Without it nothing waits to be spoken: what did is on the
+    /// screen, and is marked as not spoken.
+    private func mouthChanged(_ isReady: Bool) {
+        isMouthReady = isReady
+        guard !isReady else {
+            return
+        }
+        if let spoken = speaking {
+            cutOff()
+            giveUp(spoken.message)
+        }
+        toSpeak.forEach(giveUp)
+        toSpeak = []
+        blockedUntil = nil
+        sound.isBlocked = false
+        if sound.problem == .speakingFailed {
+            sound.problem = nil
         }
     }
 

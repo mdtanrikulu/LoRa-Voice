@@ -23,6 +23,7 @@ private final class Once {
 /// second.
 ///
 /// It is started and stopped from one queue. What is recorded is handed over on a thread of the sound system.
+/// It shares the sound of the phone with the loudspeaker: see ``SoundSession``.
 final class Microphone {
     private var engine: AVAudioEngine?
     private var observers: [NSObjectProtocol] = []
@@ -54,9 +55,7 @@ final class Microphone {
     ///     microphone is plugged in. It may be called more than once.
     func start(onAudio: @escaping ([Float]) -> Void, onLost: @escaping () -> Void) throws {
         stop()
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.record, mode: .default)
-        try session.setActive(true)
+        try SoundSession.shared.begin()
 
         let engine = AVAudioEngine()
         let input = engine.inputNode
@@ -70,7 +69,7 @@ final class Microphone {
             ),
             let converter = AVAudioConverter(from: format, to: wanted)
         else {
-            try? session.setActive(false, options: .notifyOthersOnDeactivation)
+            SoundSession.shared.end()
             throw MicrophoneError()
         }
         input.installTap(onBus: 0, bufferSize: 1_024, format: format) { buffer, _ in
@@ -83,7 +82,7 @@ final class Microphone {
             try engine.start()
         } catch {
             input.removeTap(onBus: 0)
-            try? session.setActive(false, options: .notifyOthersOnDeactivation)
+            SoundSession.shared.end()
             throw error
         }
         self.engine = engine
@@ -117,8 +116,7 @@ final class Microphone {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         self.engine = nil
-        // Music that the recording interrupted may go on.
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        SoundSession.shared.end()
     }
 
     /// What the microphone recorded, in the format of the speech recognition. The converter remembers the end of

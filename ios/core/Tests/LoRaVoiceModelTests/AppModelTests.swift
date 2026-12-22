@@ -631,24 +631,33 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(desk.ear.asked.last, .wantMicrophone(false))
     }
 
-    func testTheMicrophoneIsOffWhileTheAppIsNotOnTheScreen() {
+    func testAButtonIsNotHeldOnAScreenThatIsGoneAndWhatIsLockedStays() {
         let desk = Desk()
         desk.connect()
-        desk.model.setHandsFree(true)
+        desk.model.setTalking(true)
         desk.ear.report?(.microphone(isOn: true))
+        desk.ear.report?(.heard(.partial("on my")))
         desk.ear.clear()
 
         desk.model.setOnScreen(false)
         XCTAssertEqual(desk.ear.asked, [.wantMicrophone(false)])
+        XCTAssertEqual(desk.model.talk, TalkState())
+        desk.model.setOnScreen(true)
+        // Coming back does not press the button again.
+        XCTAssertEqual(desk.ear.asked, [.wantMicrophone(false)])
+
+        desk.ear.report?(.heard(.final("on my way")))
         desk.ear.report?(.microphone(isOn: false))
-        XCTAssertFalse(desk.model.sound.isListening)
-        // The lock stays, so the microphone is back with the app.
+        desk.model.setHandsFree(true)
+        desk.ear.report?(.microphone(isOn: true))
+        desk.ear.clear()
+        desk.model.setOnScreen(false)
+        // The app goes on without its screen.
+        XCTAssertTrue(desk.ear.asked.isEmpty)
         XCTAssertEqual(desk.model.talkMode, .handsFree)
+        XCTAssertTrue(desk.model.sound.isListening)
         desk.model.setOnScreen(true)
-        XCTAssertEqual(desk.ear.asked, [.wantMicrophone(false), .wantMicrophone(true)])
-        // Coming back twice asks for nothing twice.
-        desk.model.setOnScreen(true)
-        XCTAssertEqual(desk.ear.asked.count, 2)
+        XCTAssertTrue(desk.ear.asked.isEmpty)
     }
 
     func testTheEarIsAskedOnceAndForTheModelOfTheLanguage() {
@@ -791,14 +800,14 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(desk.model.models.map(\.isInstalled), [true, false, true])
         XCTAssertEqual(desk.model.models.map(\.id), ["hearing-en", "hearing-de", "hearing-ja"])
         XCTAssertEqual(desk.model.hearing, ModelStatus(model: Desk.hearing[0], isInstalled: true))
-        XCTAssertEqual(desk.model.missingModels, [])
+        XCTAssertEqual(desk.model.missingModels.map(\.name), [])
         let before = desk.changes
         desk.model.setLanguage("de")
         XCTAssertGreaterThan(desk.changes, before)
         XCTAssertEqual(desk.model.language, "de")
         XCTAssertEqual(desk.settings.language, "de")
         XCTAssertEqual(desk.model.hearing, ModelStatus(model: Desk.hearing[1], isInstalled: false))
-        XCTAssertEqual(desk.model.missingModels, [Desk.hearing[1]])
+        XCTAssertEqual(desk.model.missingModels.map(\.name), ["hearing-de"])
         XCTAssertFalse(desk.model.hasModels)
         // A language that the app has no model for is not one to choose.
         desk.model.setLanguage("xx")
@@ -845,7 +854,7 @@ final class AppModelTests: XCTestCase {
     func testTheMissingModelIsDownloaded() {
         let desk = Desk(installed: [])
         XCTAssertEqual(desk.model.download, .idle)
-        XCTAssertEqual(desk.model.missingModels, [Desk.hearing[0]])
+        XCTAssertEqual(desk.model.missingModels.map(\.name), ["hearing-en"])
         desk.model.downloadModels()
         XCTAssertEqual(desk.shelf.asked, [.download(["hearing-en"])])
         // A second press finds the download under way.
@@ -865,7 +874,7 @@ final class AppModelTests: XCTestCase {
         XCTAssertGreaterThan(desk.changes, before)
         XCTAssertEqual(desk.model.download, .idle)
         XCTAssertTrue(desk.model.hasModels)
-        XCTAssertEqual(desk.model.missingModels, [])
+        XCTAssertEqual(desk.model.missingModels.map(\.name), [])
         // With everything there, nothing is downloaded.
         desk.model.downloadModels()
         XCTAssertEqual(desk.shelf.asked.count, 1)

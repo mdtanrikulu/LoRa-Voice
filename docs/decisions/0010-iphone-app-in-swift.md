@@ -1,4 +1,4 @@
-# 9. Write the iPhone app in Swift
+# 10. Write the iPhone app in Swift
 
 **Context.** The Android app is written in Kotlin. Its Meshtastic library is also
 published for iOS, and Moonshine has a Swift package. Kotlin cannot make an iPhone

@@ -8,10 +8,11 @@ import FoundationNetworking
 
 /// The model files of this phone, and the way to get them.
 ///
-/// Writing and checking files and talking to servers happen on a queue of their own. How a download goes is
-/// reported on the main thread.
+/// Writing and checking files and talking to servers happen on a queue of their own. How a download goes, and
+/// what came of files that the user chose, is reported on the main thread.
 final class PhoneModels: ModelShelf {
     var report: ((DownloadState) -> Void)?
+    var reportTaking: ((TakingState) -> Void)?
 
     private let store: ModelStore
     private let installer: Installer
@@ -29,17 +30,48 @@ final class PhoneModels: ModelShelf {
         }
     }
 
-    func isInstalled(_ model: HearingModel) -> Bool {
+    func isInstalled(_ model: SpeechModel) -> Bool {
         store.isInstalled(model)
     }
 
-    func directory(of model: HearingModel) -> URL {
+    func directory(of model: SpeechModel) -> URL {
         store.directory(of: model)
     }
 
-    func download(_ models: [HearingModel]) {
+    func download(_ models: [SpeechModel]) {
         queue.async {
             self.installer.start(models)
+        }
+    }
+
+    func take(_ files: [URL], for models: [SpeechModel]) {
+        queue.async {
+            var state = TakingState(isActive: true)
+            for file in files {
+                // What the user chose in the files of the phone is the app's to read only between these two.
+                let isScoped = file.startAccessingSecurityScopedResource()
+                do {
+                    if try self.store.take(file, among: models) {
+                        state.installed += 1
+                    } else {
+                        state.notRecognised += 1
+                    }
+                } catch {
+                    state.problem = error as? InstallProblem ?? .storage
+                }
+                if isScoped {
+                    file.stopAccessingSecurityScopedResource()
+                }
+                self.tell(state)
+            }
+            state.isActive = false
+            self.tell(state)
+        }
+    }
+
+    private func tell(_ state: TakingState) {
+        DispatchQueue.main.async {
+            self.reportTaking?(state)
         }
     }
 
@@ -49,7 +81,7 @@ final class PhoneModels: ModelShelf {
         }
     }
 
-    func delete(_ model: HearingModel) {
+    func delete(_ model: SpeechModel) {
         try? store.delete(model)
     }
 

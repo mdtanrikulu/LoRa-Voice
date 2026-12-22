@@ -70,11 +70,11 @@ the models, which are downloaded once.
 | Directory | Contents |
 |---|---|
 | [`core/`](core/README.md) | protocol specification, test vectors, session scenarios, model registry |
-| [`native/`](native/README.md) | C library for speech synthesis and voice profiles, used by both platforms |
+| [`native/`](native/README.md) | C library for speech synthesis and voice profiles, used by all platforms |
 | [`python/`](python/README.md) | command-line program and library, the reference implementation |
 | [`android/`](android/README.md) | Android app |
 | [`demo/`](demo/README.md) | web pages: a demo with simulated radios, and the specification with interactive figures |
-| [`ios/`](ios/README.md) | iPhone app in Swift, built with Xcode, in the design of the Android app. So far it connects to the radio, hears what the user says and sends it as text, and shows messages; speaking and the user's own voice are still to come |
+| [`ios/`](ios/README.md) | iPhone app in Swift, built with Xcode, in the design of the Android app and with what that does. Not yet run on an iPhone |
 | [`docs/`](docs/architecture.md) | [architecture](docs/architecture.md), [decisions](docs/decisions/README.md), [voice evaluation](docs/evaluation.md), [field test](docs/field-test.md) |
 
 ## Contributing

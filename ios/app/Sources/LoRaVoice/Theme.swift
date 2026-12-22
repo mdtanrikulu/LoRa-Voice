@@ -17,8 +17,8 @@ extension Color {
 /// The colours of LoRa-Voice that do not depend on day and night. They are the ones of the website and of the
 /// Android app.
 enum Brand {
-    static let sun = Color(hex: 0xFFCF33)
-    static let ink = Color(hex: 0x0B2B33)
+    static let sun = Color(hex: sunHex)
+    static let ink = Color(hex: inkHex)
     static let teal = Color(hex: 0x2F8F83)
     static let green = Color(hex: 0x16806F)
     static let lamp = Color(hex: 0x2CC48A)
@@ -28,6 +28,26 @@ enum Brand {
     /// For surfaces that are dark by day as well.
     static let softOnDark = Color(hex: 0xD5E3E4)
     static let hollow = Color(hex: 0x06222A)
+    static let mint = Color(hex: 0x8FD4CB)
+    static let onDark = Color(hex: 0xF2F8F7)
+    static let quietOnDark = Color(hex: 0xB4CACC)
+    static let lineOnDark = Color(hex: 0x35606A)
+    static let chosenOnDark = Color(hex: 0x24504A)
+
+    private static let sunHex: UInt32 = 0xFFCF33
+    private static let inkHex: UInt32 = 0x0B2B33
+
+    /// A colour between the ink and the sun: the ink at 0, the sun at 1.
+    static func inkToSun(_ share: Double) -> Color {
+        func part(_ shift: UInt32) -> Double {
+            let from: Double = Double((inkHex >> shift) & 0xFF)
+            let to: Double = Double((sunHex >> shift) & 0xFF)
+            let way: Double = min(max(share, 0), 1)
+            let value: Double = from + (to - from) * way
+            return value / 255
+        }
+        return Color(.sRGB, red: part(16), green: part(8), blue: part(0), opacity: 1)
+    }
 
     private static let voices = [
         Color(hex: 0xA478FF),
@@ -56,6 +76,8 @@ struct Palette {
     let mid: Color
     let near: Color
     let ground: Color
+    /// The surface that is dark by day as well: where the user's voice is recorded and shown.
+    let deep: Color
     let soft: Color
     let ink: Color
     let quiet: Color
@@ -81,6 +103,7 @@ struct Palette {
         mid: Brand.teal,
         near: Color(hex: 0x14595C),
         ground: Color(hex: 0xFFFFFF),
+        deep: Color(hex: 0x0B3A42),
         soft: Color(hex: 0xFFF6D9),
         ink: Brand.ink,
         quiet: Color(hex: 0x48636A),
@@ -105,6 +128,7 @@ struct Palette {
         mid: Color(hex: 0x124650),
         near: Color(hex: 0x0C3740),
         ground: Color(hex: 0x051D23),
+        deep: Color(hex: 0x08303A),
         soft: Color(hex: 0x0A2B33),
         ink: Color(hex: 0xEAF4F2),
         quiet: Color(hex: 0xA5BDC0),
@@ -118,6 +142,35 @@ struct Palette {
         bad: Color(hex: 0xFFB3A8),
         shadow: Color(hex: 0x000000, opacity: 0.4)
     )
+
+    /// The colours for a page on the dark surface, by day and by night: what is written on a page there, its
+    /// lines and its buttons take them from here like on any other page.
+    var onDeep: Palette {
+        Palette(
+            isDark: true,
+            sky: Palette.night.sky,
+            onSky: Palette.night.onSky,
+            disc: Palette.night.disc,
+            far: Palette.night.far,
+            farLight: Palette.night.farLight,
+            mid: Palette.night.mid,
+            near: Palette.night.near,
+            ground: deep,
+            deep: deep,
+            soft: Brand.chosenOnDark,
+            ink: Brand.onDark,
+            quiet: Brand.quietOnDark,
+            line: Brand.lineOnDark,
+            card: Brand.hollow,
+            main: Brand.sun,
+            onMain: Brand.ink,
+            activeStep: Brand.sun,
+            track: Brand.lineOnDark,
+            good: Palette.night.good,
+            bad: isDark ? bad : Brand.signal,
+            shadow: Palette.night.shadow
+        )
+    }
 }
 
 private struct PaletteKey: EnvironmentKey {

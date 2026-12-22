@@ -27,10 +27,7 @@ struct WelcomeView: View {
                         line
                         Todo(number: 2, head: "Get the models", text: models)
                         line
-                        Todo(
-                            number: 3, head: "Your voice",
-                            text: "Not in the iPhone app yet: others hear you in a neutral voice."
-                        )
+                        Todo(number: 3, head: "Your voice", text: Texts.welcomeVoice())
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 2)

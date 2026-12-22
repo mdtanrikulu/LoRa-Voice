@@ -36,7 +36,7 @@ struct Conversation: View {
                 ScrollView {
                     LazyVStack(spacing: 14) {
                         if feed.isEmpty, !isLive {
-                            NoMessages(canSpeak: model.canSpeak)
+                            NoMessages(reason: Texts.notSpoken(model.voiceAvailability), onSettings: onSettings)
                         }
                         ForEach(feed) { item in
                             switch item {
@@ -300,13 +300,15 @@ private struct Remark: View {
 }
 
 private struct NoMessages: View {
-    let canSpeak: Bool
+    /// Why messages are shown and not spoken, if they are not.
+    let reason: String?
+    let onSettings: () -> Void
 
     var body: some View {
         VStack(spacing: 10) {
             Remark("Messages appear here. They are not stored.")
-            if !canSpeak {
-                Remark("The iPhone app does not speak messages yet. Sending and reading work.")
+            if let reason {
+                Remark(reason, action: onSettings)
             }
         }
     }

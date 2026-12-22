@@ -42,8 +42,17 @@ Version 2 is a new start and does not interoperate with earlier code.
 - The iPhone app listens: what the user says while they hold or lock the talk button is
   recognised on the phone with Moonshine's Swift package and sent as text. The models
   are those of the Android app, downloaded and checked in a step of the setup and in
-  the settings, for the language that the user speaks. It does not speak yet. It builds
-  with Xcode; that it hears and downloads has not been confirmed.
+  the settings, for the language that the user speaks. It builds with Xcode; that it
+  hears and downloads has not been confirmed.
+- The iPhone app speaks: messages are spoken in the voice of their sender or in the
+  neutral one, with the engine of `native/`, whose model is downloaded or chosen from
+  files. The user can record a voice of their own, hear it, and choose who may have it.
+  It goes on without its screen while it listens or speaks. It needs iOS 16.4, and an
+  iPhone 11 or newer to speak. It builds with Xcode and was run from it on a Mac;
+  nothing has run on an iPhone.
+- `native/Package.swift`: the engine and the C library as a Swift package for Xcode,
+  with `LoRaVoiceSpeech` for Swift on top. `native/tools/fetch_engine.py` fetches the
+  sources of the engine for it. Built and tested on Linux.
 
 ### Changed
 

@@ -63,6 +63,9 @@ public final class Station {
 
         case spoken(utterance: Int, SpeechResult)
 
+        /// The phone has what it needs to speak, or no longer. It has it until this says otherwise.
+        case mouth(isReady: Bool)
+
         // MARK: Time
 
         /// The time of ``Station/wakeAt`` has come.
@@ -206,6 +209,7 @@ public final class Station {
         case .heard(let speech): steps.append(.node(.heard(speech)))
         case .listeningEnded(let end): steps.append(.node(.listeningEnded(end)))
         case .spoken(let utterance, let result): steps.append(.node(.spoken(utterance: utterance, result)))
+        case .mouth(let isReady): steps.append(.node(.mouth(isReady: isReady)))
         case .wake: break
         }
         run(now)
@@ -291,6 +295,7 @@ extension Station.Event: CustomStringConvertible, CustomDebugStringConvertible, 
         case .heard(.final(let text)): return "heard(final, \(text.utf8.count) bytes)"
         case .listeningEnded(let end): return "listeningEnded(\(end))"
         case .spoken(let utterance, let result): return "spoken(utterance: \(utterance), \(result))"
+        case .mouth(let isReady): return "mouth(isReady: \(isReady))"
         case .wake: return "wake"
         }
     }

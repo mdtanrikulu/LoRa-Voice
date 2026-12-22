@@ -166,7 +166,7 @@ final class PicturesTests: XCTestCase {
                 XCTAssertTrue((1...23).contains(at.x) && (1...23).contains(at.y), "\(icon) leaves its square")
             }
         }
-        XCTAssertEqual(Pictures.Icon.allCases.filter(\.isFilled), [.send])
+        XCTAssertEqual(Pictures.Icon.allCases.filter(\.isFilled), [.play, .send, .stop])
         XCTAssertEqual(Pictures.Icon.check.lineWidth, 3)
         XCTAssertEqual(Pictures.Icon.mic.lineWidth, 2)
 

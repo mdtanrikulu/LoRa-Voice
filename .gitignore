@@ -27,3 +27,9 @@ android/**/.kotlin/
 
 # native dependencies cloned locally, never vendored
 /llama.cpp/
+
+# the engine for the Swift package, fetched by native/tools/fetch_engine.py
+/native/engine/
+/native/engine.part/
+/native/.build/
+/native/.swiftpm/

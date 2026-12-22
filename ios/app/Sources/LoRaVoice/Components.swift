@@ -12,6 +12,15 @@ let cardShape = RoundedRectangle(cornerRadius: 18)
 let noteShape = RoundedRectangle(cornerRadius: 14)
 
 extension View {
+    /// On the dark surface, by day as well, with a strip in the colour of every other page behind the clock: the
+    /// phone writes the time in a colour that goes with those.
+    func onDeep(_ palette: Palette) -> some View {
+        environment(\.palette, palette.onDeep)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Color.clear.frame(height: 0).background(palette.ground)
+            }
+    }
+
     /// A surface as the website has them: filled, with an edge if it has one, and the same shape once more a
     /// little lower as its shadow, without any blur.
     func surface<S: InsettableShape>(
@@ -370,21 +379,57 @@ struct SectionTitle: View {
     }
 }
 
-/// A round mark that is filled with a tick when something is chosen.
+/// A mark that is filled with a tick when something is chosen: round for one of several, square for something
+/// that is on or off.
 private struct ChoiceMark: View {
     let isChosen: Bool
+    var isRound = true
     @Environment(\.palette) private var palette
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: isRound ? 13 : 7)
         ZStack {
             if isChosen {
-                Circle().fill(palette.main)
+                shape.fill(palette.main)
                 Icon(.check, size: 16, color: palette.onMain)
             } else {
-                Circle().strokeBorder(palette.quiet, lineWidth: 2)
+                shape.strokeBorder(palette.quiet, lineWidth: 2)
             }
         }
         .frame(width: 26, height: 26)
+    }
+}
+
+/// Something that can be on or off. The whole row can be pressed.
+struct CheckRow: View {
+    private let text: String
+    private let isChecked: Bool
+    private let onChange: (Bool) -> Void
+    @Environment(\.palette) private var palette
+
+    init(_ text: String, isChecked: Bool, onChange: @escaping (Bool) -> Void) {
+        self.text = text
+        self.isChecked = isChecked
+        self.onChange = onChange
+    }
+
+    var body: some View {
+        Button {
+            onChange(!isChecked)
+        } label: {
+            HStack(spacing: 12) {
+                ChoiceMark(isChosen: isChecked, isRound: false)
+                Text(text)
+                    .lettering(.body.with(size: Lettering.small.size, weight: 600), palette.ink)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.vertical, 6)
+            .frame(minHeight: touchTarget)
+            .contentShape(buttonShape)
+        }
+        .buttonStyle(Pressable())
+        .accessibilityAddTraits(isChecked ? .isSelected : [])
     }
 }
 

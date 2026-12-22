@@ -14,11 +14,14 @@ struct LoRaVoiceApp: App {
 
 /// The screens that are opened on top of the first one.
 private enum Route: Hashable {
-    /// The radio and the models as steps of the setup.
+    /// The radio, the models and the voice as steps of the setup.
     case setupRadio
     case setupModels
+    case setupVoice
     case people
     case settings
+    /// The voice, later.
+    case voice
     /// Another radio, later.
     case radio
 }
@@ -55,7 +58,7 @@ struct RootView: View {
         if screen.model.isOnboarded {
             TalkView(screen: screen, onRadio: { go(.radio) }, onPeople: { go(.people) }, onSettings: { go(.settings) })
         } else {
-            WelcomeView(models: Texts.welcomeModels(bytes: screen.model.hearing?.model.size ?? 0)) {
+            WelcomeView(models: Texts.welcomeModels(bytes: downloadSize)) {
                 go(.setupRadio)
             }
         }
@@ -66,15 +69,25 @@ struct RootView: View {
         case .setupRadio:
             RadioView(screen: screen, isSetup: true, onDone: { go(.setupModels) }, onLeave: { go(.setupModels) })
         case .setupModels:
-            // The voice is not in the iPhone app yet, so the models are the last step.
-            ModelsView(screen: screen, onContinue: finishSetup)
+            ModelsView(screen: screen, onContinue: { go(.setupVoice) })
+        case .setupVoice:
+            VoiceView(screen: screen, isSetup: true, onDone: finishSetup)
+        case .voice:
+            VoiceView(screen: screen, isSetup: false, onDone: goBack)
         case .radio:
             RadioView(screen: screen, isSetup: false, onDone: goBack, onLeave: goBack)
         case .people:
             PeopleView(screen: screen, onBack: goBack)
         case .settings:
-            SettingsView(screen: screen, onRadio: { go(.radio) }, onBack: goBack)
+            SettingsView(screen: screen, onVoice: { go(.voice) }, onRadio: { go(.radio) }, onBack: goBack)
         }
+    }
+
+    /// What the models for the language of the phone and for the voices take to download.
+    private var downloadSize: Int64 {
+        let model = screen.model
+        let voice = model.isVoiceModelUsable ? model.voiceModel?.size ?? 0 : 0
+        return (model.hearing?.model.size ?? 0) + voice
     }
 
     /// A screen that is opened twice by two quick taps would have to be left twice.
