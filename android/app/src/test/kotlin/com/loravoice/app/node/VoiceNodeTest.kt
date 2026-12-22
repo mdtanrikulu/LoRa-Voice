@@ -584,6 +584,123 @@ class VoiceNodeTest {
         assertEquals(listOf("in time"), me.node.messages.value.map { it.text })
     }
 
+    @Test
+    fun `what is said to one person reaches that person alone`() = runTest {
+        val ann = Person(this, ANN)
+        val bob = Person(this, BOB)
+        val carol = Person(this, CAROL)
+        runCurrent()
+        ann.node.talkTo(BOB)
+        ann.ear.say("only for you")
+        runCurrent()
+        ann.node.send("typed for you")
+        advanceTimeBy(20_000)
+
+        assertEquals(listOf("only for you", "typed for you"), bob.node.messages.value.map { it.text })
+        assertTrue(bob.node.messages.value.all { it.isDirect })
+        assertTrue(carol.node.messages.value.isEmpty())
+        assertEquals(listOf(BOB, BOB), ann.node.messages.value.map { it.to })
+        assertTrue(ann.node.messages.value.all { it.delivery == DeliveryState.RECEIVED })
+
+        ann.node.talkTo(null)
+        ann.ear.say("for everyone")
+        advanceTimeBy(20_000)
+        assertEquals("for everyone", carol.node.messages.value.single().text)
+        assertFalse(bob.node.messages.value.last().isDirect)
+        assertNull(ann.node.messages.value.last().to)
+        assertEquals(DeliveryState.HEARD, ann.node.messages.value.last().delivery)
+    }
+
+    @Test
+    fun `a sentence goes to whom it was begun for`() = runTest {
+        val ann = Person(this, ANN)
+        val bob = Person(this, BOB)
+        val carol = Person(this, CAROL)
+        runCurrent()
+        ann.node.talkTo(BOB)
+        ann.ear.begin("between you and")
+        runCurrent()
+        // The user turns to everyone before the sentence is over.
+        ann.node.talkTo(null)
+        ann.ear.say("between you and me")
+        ann.ear.say("hello all")
+        advanceTimeBy(20_000)
+
+        assertEquals(listOf(BOB, null), ann.node.messages.value.map { it.to })
+        assertEquals(listOf("hello all"), carol.node.messages.value.map { it.text })
+        assertEquals(listOf("between you and me", "hello all"), bob.node.messages.value.map { it.text })
+    }
+
+    @Test
+    fun `a sentence for everyone does not become private at its end`() = runTest {
+        val ann = Person(this, ANN)
+        val carol = Person(this, CAROL)
+        runCurrent()
+        ann.ear.begin("hello")
+        runCurrent()
+        ann.node.talkTo(BOB)
+        ann.ear.say("hello all")
+        advanceTimeBy(20_000)
+        assertNull(ann.node.messages.value.single().to)
+        assertEquals("hello all", carol.node.messages.value.single().text)
+    }
+
+    @Test
+    fun `a message that others passed on is received when its receiver says so`() = runTest {
+        val ann = Person(this, ANN)
+        Person(this, BOB)
+        ann.radio.receiverDelay = 30_000
+        runCurrent()
+        ann.node.talkTo(BOB)
+        ann.node.send("far away")
+        advanceTimeBy(10_000)
+        assertEquals(DeliveryState.HEARD, ann.node.messages.value.single().delivery)
+        advanceTimeBy(30_000)
+        assertEquals(DeliveryState.RECEIVED, ann.node.messages.value.single().delivery)
+    }
+
+    @Test
+    fun `a message for somebody out of reach is not called received`() = runTest {
+        val ann = Person(this, ANN)
+        runCurrent()
+        ann.node.talkTo(BOB)
+        ann.node.send("anybody there")
+        advanceTimeBy(20_000)
+        assertEquals(DeliveryState.NOT_CONFIRMED, ann.node.messages.value.single().delivery)
+
+        // A radio in between repeats it, which tells nothing about the receiver.
+        mesh.relays = 1
+        ann.node.send("and now")
+        advanceTimeBy(VoiceNode.RECEIVER_WAIT * 2)
+        assertEquals(DeliveryState.HEARD, ann.node.messages.value.last().delivery)
+    }
+
+    @Test
+    fun `a message for a node without a known key says why it did not go out`() = runTest {
+        val ann = Person(this, ANN)
+        val bob = Person(this, BOB)
+        ann.radio.withoutKey += BOB
+        runCurrent()
+        ann.node.talkTo(BOB)
+        ann.node.send("psst")
+        advanceTimeBy(20_000)
+        assertEquals(DeliveryState.NO_KEY, ann.node.messages.value.single().delivery)
+        assertTrue(bob.node.messages.value.isEmpty())
+        assertTrue(mesh.sent.isEmpty())
+    }
+
+    @Test
+    fun `nobody talks to themselves or to everyone alone`() = runTest {
+        val ann = Person(this, ANN)
+        runCurrent()
+        ann.node.talkTo(ANN)
+        assertNull(ann.node.target.value)
+        ann.node.talkTo(NodeId.BROADCAST)
+        assertNull(ann.node.target.value)
+        ann.node.talkTo(BOB)
+        assertEquals(BOB, ann.node.target.value)
+    }
+
     private companion object {
         val ANN = NodeId(0x0A0A0A0A)
         val BOB = NodeId(0x11111111)

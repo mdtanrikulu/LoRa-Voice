@@ -110,17 +110,20 @@ class TalkActions(
     val onHandsFree: (Boolean) -> Unit = {},
     val onSend: (String) -> Unit = {},
     val onAgain: (Long) -> Unit = {},
+    /** Talks to one node alone from now on, or to everyone again if it is null. */
+    val onTalkTo: (NodeId?) -> Unit = {},
     val onReconnect: () -> Unit = {},
     val onAllowMicrophone: () -> Unit = {},
     val onAndroidSettings: () -> Unit = {},
     val onRadio: () -> Unit = {},
     val onModels: () -> Unit = {},
+    val onPeople: () -> Unit = {},
     val onSettings: () -> Unit = {},
 )
 
 /** The main screen with what it needs from Android: permissions, and the service that keeps the node running. */
 @Composable
-fun TalkRoute(onRadio: () -> Unit, onModels: () -> Unit, onSettings: () -> Unit) {
+fun TalkRoute(onRadio: () -> Unit, onModels: () -> Unit, onPeople: () -> Unit, onSettings: () -> Unit) {
     val model = appViewModel(::MainViewModel)
     val state by model.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -159,11 +162,13 @@ fun TalkRoute(onRadio: () -> Unit, onModels: () -> Unit, onSettings: () -> Unit)
             onHandsFree = model::setHandsFree,
             onSend = model::send,
             onAgain = model::speakAgain,
+            onTalkTo = model::talkTo,
             onReconnect = model::reconnect,
             onAllowMicrophone = { microphone.launch(Manifest.permission.RECORD_AUDIO) },
             onAndroidSettings = { openAppSettings(context) },
             onRadio = onRadio,
             onModels = onModels,
+            onPeople = onPeople,
             onSettings = onSettings,
         ),
     )
@@ -238,13 +243,18 @@ fun TalkScreen(
                 actions = actions,
                 modifier = Modifier.weight(1f).widthIn(max = PageWidth),
             )
+            // On a low screen the same bar takes the place of the words under the button.
+            val target = state.target
+            if (target != null && (isTyping || !isLow)) {
+                Alone(state, target, actions.onTalkTo, Modifier.widthIn(max = PageWidth).padding(bottom = 12.dp))
+            }
             if (isTyping) {
                 Typing(state, actions.onSend, onClose = { isTyping = false }, Modifier.widthIn(max = PageWidth))
             } else {
                 Console(
                     state = state,
                     mode = mode,
-                    size = if (isLow) 104.dp else 156.dp,
+                    isLow = isLow,
                     actions = actions,
                     onType = { isTyping = true },
                     modifier = Modifier.widthIn(max = PageWidth),
@@ -321,7 +331,58 @@ private fun Header(state: MainState, actions: TalkActions, modifier: Modifier) {
                 )
             }
         }
+        RoundButton(
+            icon = R.drawable.ic_people,
+            label = stringResource(R.string.people_title),
+            onClick = actions.onPeople,
+            size = 52.dp,
+            isEnabled = node != null,
+        )
         RoundButton(R.drawable.ic_tune, stringResource(R.string.action_settings), actions.onSettings, size = 52.dp)
+    }
+}
+
+/** Whom the user talks to alone, where it cannot be overlooked, and the way back to everyone. */
+@Composable
+private fun Alone(state: MainState, target: NodeId, onTalkTo: (NodeId?) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .hardShadow(palette.shadow, CircleShape)
+            .clip(CircleShape)
+            .background(Brand.Ink)
+            .border(3.dp, Brand.colorOf(target), CircleShape)
+            .padding(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Face(state, target, 40.dp, back = Brand.Hollow)
+        StatusText(
+            text = stringResource(R.string.talk_alone, senderOf(state, target)),
+            modifier = Modifier.weight(1f),
+            style = Type.label.copy(fontSize = 15.sp, lineHeight = 18.sp),
+            color = Color.White,
+        )
+        Box(
+            modifier = Modifier
+                .heightIn(min = 44.dp)
+                .clip(CircleShape)
+                .background(Brand.Sun)
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.talk_everyone_label, channelOf(state)),
+                    onClick = { onTalkTo(null) },
+                )
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                stringResource(R.string.talk_everyone),
+                style = Type.small.copy(fontWeight = FontWeight(800)),
+                color = Brand.Ink,
+            )
+        }
     }
 }
 
@@ -333,7 +394,7 @@ private fun radioNameOf(state: MainState): String = when (val radio = state.save
 
 /** The channel as it is called in a sentence: by its name, or by its number if it has none. */
 @Composable
-private fun channelOf(state: MainState): String {
+fun channelOf(state: MainState): String {
     val connected = state.node?.radio as? RadioState.Connected
     val isPrimary = connected?.channels?.find { it.index == state.channel }?.isPrimary ?: (state.channel == 0)
     return state.channelName ?: if (isPrimary) {
@@ -345,7 +406,7 @@ private fun channelOf(state: MainState): String {
 
 /** How a sender is called. The number is always part of it, since anyone can choose any name. */
 @Composable
-private fun senderOf(state: MainState, node: NodeId): String = state.nameOf(node) ?: node.toString()
+fun senderOf(state: MainState, node: NodeId): String = state.nameOf(node) ?: node.toString()
 
 @Composable
 private fun Conversation(
@@ -374,13 +435,19 @@ private fun Conversation(
             verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Top),
         ) {
             item(key = "help") { Help(state, isBluetoothRefused, isMicrophoneRefused, actions) }
-            if (isLive) item(key = "live") { Live(sound?.heard, sound?.isListening == true, level) }
+            if (isLive) {
+                item(key = "live") {
+                    val title = state.target?.let { stringResource(R.string.talk_live_alone, senderOf(state, it)) }
+                        ?: stringResource(R.string.talk_live)
+                    Live(title, sound?.heard, sound?.isListening == true, level)
+                }
+            }
             items(feed, key = { it.key }) { item ->
                 when (item) {
                     is FeedItem.Message -> if (item.message.from == null) {
-                        Sent(item.message)
+                        Sent(state, item.message)
                     } else {
-                        Heard(state, item.message, actions.onAgain)
+                        Heard(state, item.message, actions)
                     }
 
                     is FeedItem.VoiceArrived -> VoiceArrived(state, item.node)
@@ -548,6 +615,7 @@ private const val PATIENCE_MILLIS = 8_000L
 
 private val NoticeShape = RoundedCornerShape(18.dp)
 private val HeardShape = RoundedCornerShape(16.dp, 16.dp, 16.dp, 4.dp)
+private val SenderShape = RoundedCornerShape(12.dp)
 private val SentShape = RoundedCornerShape(16.dp, 16.dp, 4.dp, 16.dp)
 
 @Composable
@@ -560,11 +628,15 @@ private fun Empty(state: MainState) {
 
 /** The face of a sender: the picture of their voice if it is known, their colour and first letter if not. */
 @Composable
-private fun Face(state: MainState, node: NodeId, size: Dp) {
+fun Face(
+    state: MainState,
+    node: NodeId,
+    size: Dp,
+    // By night a bubble is as dark as the ink.
+    back: Color = if (palette.isDark) Brand.Hollow else Brand.Ink,
+) {
     val voice = state.voices[node]?.profile
     val color = Brand.colorOf(node)
-    // By night a bubble is as dark as the ink.
-    val back = if (palette.isDark) Brand.Hollow else Brand.Ink
     if (voice != null) {
         VoiceAvatar(remember(voice) { levelsOf(voice) }, color, size, back = back)
     } else {
@@ -611,11 +683,13 @@ private fun VoiceArrived(state: MainState, node: NodeId) {
     }
 }
 
-/** A message of somebody else, with a border in their colour. */
+/** A message of somebody else, with a border in their colour. Pressing the sender is the way to talk to them alone. */
 @Composable
-private fun Heard(state: MainState, message: ChatMessage, onAgain: (Long) -> Unit) {
+private fun Heard(state: MainState, message: ChatMessage, actions: TalkActions) {
     val from = message.from ?: return
     val isSpeaking = state.node?.sound?.speaking == message.id
+    val canAnswer = state.node != null && state.target != from
+    val canRepeat = state.node?.canSpeak == true && !isSpeaking
     Box(Modifier.fillMaxWidth().padding(end = 40.dp)) {
         Column(
             modifier = Modifier
@@ -627,7 +701,15 @@ private fun Heard(state: MainState, message: ChatMessage, onAgain: (Long) -> Uni
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
-                modifier = Modifier.semantics(mergeDescendants = true) {},
+                modifier = Modifier
+                    .clip(SenderShape)
+                    .clickable(
+                        enabled = canAnswer,
+                        role = Role.Button,
+                        onClickLabel = stringResource(R.string.talk_alone_label, senderOf(state, from)),
+                        onClick = { actions.onTalkTo(from) },
+                    )
+                    .semantics(mergeDescendants = true) {},
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -680,14 +762,24 @@ private fun Heard(state: MainState, message: ChatMessage, onAgain: (Long) -> Uni
                         )
                     }
                 }
-                if (state.node?.canSpeak == true && !isSpeaking) Again { onAgain(message.id) }
+                if (!message.isDirect && canRepeat) {
+                    Pill(R.drawable.ic_again, R.string.message_again) { actions.onAgain(message.id) }
+                }
+            }
+            // What came to the user alone is answered the same way, and the button says so.
+            if (message.isDirect && (canAnswer || canRepeat)) {
+                Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (canAnswer) Pill(R.drawable.ic_reply, R.string.message_reply) { actions.onTalkTo(from) }
+                    if (canRepeat) Pill(R.drawable.ic_again, R.string.message_again) { actions.onAgain(message.id) }
+                }
             }
         }
     }
 }
 
+/** A small button under a message. */
 @Composable
-private fun Again(onClick: () -> Unit) {
+private fun Pill(icon: Int, text: Int, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .heightIn(min = 44.dp)
@@ -698,30 +790,36 @@ private fun Again(onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Icon(painterResource(R.drawable.ic_again), null, Modifier.size(18.dp), palette.ink)
+        Icon(painterResource(icon), null, Modifier.size(18.dp), palette.ink)
         Text(
-            stringResource(R.string.message_again),
+            stringResource(text),
             style = Type.small.copy(fontWeight = FontWeight(700)),
             color = palette.ink,
         )
     }
 }
 
-/** A message of the user, with its size and what became of it. */
+/**
+ * A message of the user, with its size and what became of it. One for a single node has a border in the colour of
+ * that node, as the messages of that node have.
+ */
 @Composable
-private fun Sent(message: ChatMessage) {
+private fun Sent(state: MainState, message: ChatMessage) {
+    val to = message.to
     Box(Modifier.fillMaxWidth().padding(start = 48.dp), Alignment.CenterEnd) {
         Column(
             modifier = Modifier
                 .hardShadow(palette.shadow, SentShape, 5.dp)
                 .clip(SentShape)
                 .background(palette.card)
+                .then(if (to != null) Modifier.border(4.dp, Brand.colorOf(to), SentShape) else Modifier)
                 .padding(horizontal = 14.dp, vertical = 12.dp)
                 .semantics(mergeDescendants = true) {},
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Text(
-                stringResource(R.string.message_from_me),
+                text = to?.let { stringResource(R.string.message_from_me_alone, senderOf(state, it)) }
+                    ?: stringResource(R.string.message_from_me),
                 style = Type.small.copy(fontWeight = FontWeight(800)),
                 color = palette.quiet,
             )
@@ -730,8 +828,10 @@ private fun Sent(message: ChatMessage) {
                 Text(bytesText(bytesOf(message.text)), style = Type.mono, color = palette.ink)
                 val (delivery, isBad) = when (message.delivery) {
                     ChatMessage.DeliveryState.SENDING -> R.string.message_sending to false
+                    ChatMessage.DeliveryState.RECEIVED -> R.string.message_received to false
                     ChatMessage.DeliveryState.HEARD -> R.string.message_heard to false
                     ChatMessage.DeliveryState.NOT_CONFIRMED -> R.string.message_not_confirmed to false
+                    ChatMessage.DeliveryState.NO_KEY -> R.string.message_no_key to true
                     ChatMessage.DeliveryState.NOT_SENT -> R.string.message_not_sent to true
                     null -> return@Row
                 }
@@ -748,7 +848,7 @@ private fun Sent(message: ChatMessage) {
 
 /** What the user is saying right now, as far as it is recognised, and how much of a message it fills. */
 @Composable
-private fun Live(heard: String?, isListening: Boolean, level: StateFlow<Float>) {
+private fun Live(title: String, heard: String?, isListening: Boolean, level: StateFlow<Float>) {
     val colors = palette
     val text = heard.orEmpty()
     val bytes = bytesOf(text)
@@ -764,7 +864,7 @@ private fun Live(heard: String?, isListening: Boolean, level: StateFlow<Float>) 
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    stringResource(R.string.talk_live),
+                    title,
                     Modifier.weight(1f),
                     style = Type.small.copy(fontWeight = FontWeight(800)),
                     color = colors.ink,
@@ -882,11 +982,12 @@ private fun Speaker(state: MainState, message: ChatMessage, modifier: Modifier) 
 private fun Console(
     state: MainState,
     mode: TalkMode,
-    size: Dp,
+    isLow: Boolean,
     actions: TalkActions,
     onType: () -> Unit,
     modifier: Modifier,
 ) {
+    val target = state.target
     val speaker = state.messages.find { it.id == state.node?.sound?.speaking }?.from
     val (title, hint) = when (mode) {
         TalkMode.STOPPED -> stringResource(R.string.talk_stopped) to stringResource(R.string.talk_stopped_hint)
@@ -900,7 +1001,7 @@ private fun Console(
         TalkMode.NO_MICROPHONE -> stringResource(R.string.talk_no_microphone) to
             stringResource(R.string.talk_no_microphone_hint)
 
-        TalkMode.IDLE -> stringResource(R.string.talk_hold) to stringResource(R.string.talk_hold_hint, channelOf(state))
+        TalkMode.IDLE -> stringResource(R.string.talk_hold) to idleHint(state)
 
         TalkMode.ANSWER -> stringResource(R.string.talk_answer) to
             stringResource(R.string.talk_answer_hint, speaker?.let { senderOf(state, it) }.orEmpty())
@@ -921,7 +1022,7 @@ private fun Console(
                 onClick = onType,
                 isEnabled = state.isConnected,
             )
-            TalkButton(mode, size, title, actions)
+            TalkButton(mode, if (isLow) 104.dp else 156.dp, title, actions)
             val isLocked = mode == TalkMode.HANDS_FREE
             RoundButton(
                 icon = if (isLocked) R.drawable.ic_lock else R.drawable.ic_lock_open,
@@ -931,6 +1032,10 @@ private fun Console(
                 tint = if (isLocked || mode == TalkMode.HELD) Brand.Sun else palette.ink,
                 isEnabled = canTalk,
             )
+        }
+        if (isLow && target != null) {
+            Alone(state, target, actions.onTalkTo, Modifier.padding(top = 12.dp))
+            return@Column
         }
         // What the button does is its name for a screen reader, so the title is not read twice.
         Text(
@@ -943,6 +1048,18 @@ private fun Console(
     }
 }
 
+/** Who hears what the user says next, which is the one thing to know before talking. */
+@Composable
+private fun idleHint(state: MainState): String {
+    val target = state.target ?: return stringResource(R.string.talk_hold_hint, channelOf(state))
+    val text = when (state.privacyOf(target)) {
+        Privacy.ENCRYPTED -> R.string.talk_hold_hint_alone
+        Privacy.OPEN -> R.string.talk_hold_hint_open
+        Privacy.NO_KEY -> R.string.talk_hold_hint_no_key
+    }
+    return stringResource(text, senderOf(state, target))
+}
+
 /** Typing instead of talking: the text, how much of a message it fills, and the way back to the button. */
 @Composable
 private fun Typing(state: MainState, onSend: (String) -> Unit, onClose: () -> Unit, modifier: Modifier) {
@@ -953,7 +1070,9 @@ private fun Typing(state: MainState, onSend: (String) -> Unit, onClose: () -> Un
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MessageField(draft, stringResource(R.string.message_hint, channelOf(state)), Modifier.weight(1f))
+            val hint = state.target?.let { stringResource(R.string.message_hint_alone, senderOf(state, it)) }
+                ?: stringResource(R.string.message_hint, channelOf(state))
+            MessageField(draft, hint, Modifier.weight(1f))
             RoundButton(
                 icon = R.drawable.ic_send,
                 label = stringResource(R.string.message_send),

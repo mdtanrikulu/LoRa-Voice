@@ -14,6 +14,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.loravoice.app.container
+import com.loravoice.app.ui.main.PeopleRoute
 import com.loravoice.app.ui.main.TalkRoute
 import com.loravoice.app.ui.settings.SettingsRoute
 import com.loravoice.app.ui.setup.ModelsRoute
@@ -37,6 +38,7 @@ private object Route {
     const val SETUP_MODELS = "setup/models"
     const val SETUP_VOICE = "setup/voice"
     const val TALK = "talk"
+    const val PEOPLE = "people"
     const val SETTINGS = "settings"
     const val RADIO = "radio"
     const val MODELS = "models"
@@ -78,9 +80,11 @@ private fun Navigation() {
             TalkRoute(
                 onRadio = { go(Route.RADIO) },
                 onModels = { go(Route.MODELS) },
+                onPeople = { go(Route.PEOPLE) },
                 onSettings = { go(Route.SETTINGS) },
             )
         }
+        composable(Route.PEOPLE) { PeopleRoute(onBack = goBack) }
         composable(Route.SETTINGS) {
             SettingsRoute(onBack = goBack, onVoice = { go(Route.VOICE) }, onRadio = { go(Route.RADIO) })
         }

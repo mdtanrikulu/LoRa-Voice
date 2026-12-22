@@ -16,8 +16,11 @@ public interface MeshRadio {
      */
     public val incoming: Flow<MeshMessage>
 
-    /** The names other nodes give themselves. Anyone can choose any name. */
-    public val nodeNames: StateFlow<Map<NodeId, String>>
+    /**
+     * The other nodes that the radio knows of. What they say about themselves is untrusted: anyone can choose any
+     * name. Where they are is left out on purpose, since nothing here needs it.
+     */
+    public val nodes: StateFlow<Map<NodeId, RadioNode>>
 
     /** The channel to send and receive on. */
     public var channel: Int
@@ -31,13 +34,14 @@ public interface MeshRadio {
     public suspend fun disconnect()
 
     /**
-     * Hands a text of at most 200 UTF-8 bytes to the radio, for everyone on the channel. Messages go out in the order
-     * of these calls, and at least two and a half seconds apart, since the firmware refuses faster ones. So this may
-     * take a while.
+     * Hands a text of at most 200 UTF-8 bytes to the radio: for everyone on the channel, or for [to] alone. The
+     * radio encrypts a text for one node with the public key of that node by itself, and refuses it later, which
+     * [Delivery.await] reports, if it does not know the key. Messages go out in the order of these calls, and at
+     * least two and a half seconds apart, since the firmware refuses faster ones. So this may take a while.
      *
-     * @throws RadioException if the radio is not connected or refuses the message.
+     * @throws RadioException if the radio is not connected or refuses the message at once.
      */
-    public suspend fun sendText(text: String): Delivery
+    public suspend fun sendText(text: String, to: NodeId? = null): Delivery
 
     /**
      * Sends a control packet to one node. The radio encrypts it with the public key of that node by itself, and
@@ -49,12 +53,33 @@ public interface MeshRadio {
 }
 
 /** What became of a sent message. */
-public fun interface Delivery {
+public interface Delivery {
+    /** Waits for the first news of the message. */
+    public suspend fun await(): Outcome
+
     /**
-     * Waits for the outcome. True if another node confirmed or repeated the message. For a broadcast that means one
-     * node heard it, not that everyone did.
+     * Waits until the node that the message was for has confirmed it itself. That can be later than [await], when
+     * the first news was that another node passed the message on. It does not return if it never happens, and never
+     * for a message to everyone, so whoever waits has to decide for how long.
      */
-    public suspend fun await(): Boolean
+    public suspend fun awaitReceiver()
+
+    public enum class Outcome {
+        /** The node that the message was for confirmed it. */
+        RECEIVED,
+
+        /**
+         * Another node confirmed or repeated the message. For a message to everyone that means one node heard it,
+         * not that everyone did.
+         */
+        HEARD,
+
+        /** No node reported hearing it. */
+        UNCONFIRMED,
+
+        /** The radio lacks the public key of the receiver, or the receiver that of this radio. Nobody got it. */
+        NO_KEY,
+    }
 }
 
 public class RadioException(message: String, cause: Throwable? = null) : Exception(message, cause)
@@ -65,7 +90,15 @@ public sealed interface RadioState {
     /** Connecting for the first time, for as long as it takes. */
     public data object Connecting : RadioState
 
-    public data class Connected(val localNode: NodeId, val channels: List<RadioChannel>) : RadioState
+    /**
+     * @property isLicensed the radio runs as a licensed amateur station. Its firmware encrypts nothing then, not
+     *   even a message for one node.
+     */
+    public data class Connected(
+        val localNode: NodeId,
+        val channels: List<RadioChannel>,
+        val isLicensed: Boolean = false,
+    ) : RadioState
 
     /** The connection was lost and is being set up again. */
     public data object Reconnecting : RadioState
@@ -84,6 +117,25 @@ public enum class RadioProblem {
 
 /** @property name as set on the radio, or null for a channel without a name of its own. */
 public data class RadioChannel(val index: Int, val name: String?, val isPrimary: Boolean)
+
+/**
+ * Another node as the radio knows it.
+ *
+ * @property name the name the node gives itself, or null if it gives none. Anyone can choose any name.
+ * @property lastHeard when the radio last heard the node, in seconds since 1970 by the clock of the radio, or null
+ *   if it does not know.
+ * @property hops how many radios passed the last packet of the node on, 0 if it came directly, or null if unknown.
+ * @property hasKey the radio knows the public key of the node, which it needs to send to that node alone.
+ * @property takesMessages false for a node that says nobody reads what it receives, a repeater for example.
+ */
+public data class RadioNode(
+    val id: NodeId,
+    val name: String?,
+    val lastHeard: Long? = null,
+    val hops: Int? = null,
+    val hasKey: Boolean = false,
+    val takesMessages: Boolean = true,
+)
 
 public sealed interface MeshMessage {
     public val from: NodeId
