@@ -9,11 +9,14 @@ class HearingModelMissingException : Exception("no speech recognition model for 
 /** Listens to the user. */
 fun interface Ear {
     /**
-     * Uses the microphone while the flow is collected. Nothing that was recorded while the phone was speaking may come
-     * out of it. Calls [onStarted] when the microphone is on, from any thread. Fails with an exception if listening is
-     * not possible, with a [HearingModelMissingException] if only the model is missing.
+     * Recognises speech while the flow is collected, with the microphone in use only while [wanted] is true. When it
+     * turns false, what was said so far is completed: every [HeardSpeech.Partial] is followed by a
+     * [HeardSpeech.Final]. Nothing that was recorded while the phone was speaking may come out of it.
+     *
+     * Calls [onMicrophone] when the microphone goes on and off, from any thread. Fails with an exception if listening
+     * is not possible, with a [HearingModelMissingException] if only the model is missing.
      */
-    fun listen(onStarted: () -> Unit): Flow<HeardSpeech>
+    fun listen(wanted: Flow<Boolean>, onMicrophone: (isOn: Boolean) -> Unit): Flow<HeardSpeech>
 }
 
 /** Speaks to the user. */

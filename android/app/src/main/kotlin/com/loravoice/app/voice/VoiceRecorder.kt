@@ -54,6 +54,7 @@ class VoiceRecorder(
         /** The speaker encoder uses no more than this. */
         const val MAX_SECONDS = 60
 
-        private const val CHUNKS_PER_SECOND = 10
+        /** How often a second the progress is reported. */
+        const val CHUNKS_PER_SECOND = 10
     }
 }

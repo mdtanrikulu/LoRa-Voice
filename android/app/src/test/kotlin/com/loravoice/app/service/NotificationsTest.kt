@@ -19,8 +19,8 @@ class NotificationsTest {
     private val node = VoiceNode(radio, ear = null, mouth = null, testVoice(0), flowOf(SharedVoice()), clock = { 0 })
     private val running = HostState.Running(node, radio, canSpeak = true)
 
-    private fun text(radio: RadioState?, host: HostState = running, isMuted: Boolean = false) =
-        Notifications.nodeText(host, radio, isMuted)
+    private fun text(radio: RadioState?, host: HostState = running, isHandsFree: Boolean = false) =
+        Notifications.nodeText(host, radio, isHandsFree)
 
     @Test
     fun `a radio that has failed is not called connecting`() {
@@ -31,10 +31,10 @@ class NotificationsTest {
     }
 
     @Test
-    fun `a connected node says whether it listens`() {
+    fun `a connected node says whether the microphone stays on`() {
         val connected = RadioState.Connected(NodeId(1), emptyList())
         assertEquals(R.string.notification_running, text(connected))
-        assertEquals(R.string.notification_muted, text(connected, isMuted = true))
+        assertEquals(R.string.notification_hands_free, text(connected, isHandsFree = true))
         assertEquals(R.string.status_starting, text(null, HostState.Starting))
     }
 }

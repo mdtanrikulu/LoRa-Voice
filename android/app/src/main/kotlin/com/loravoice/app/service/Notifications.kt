@@ -37,14 +37,17 @@ object Notifications {
 
     /** What the notification of the node says. */
     @StringRes
-    internal fun nodeText(host: HostState, radio: RadioState?, isMuted: Boolean): Int = when {
+    internal fun nodeText(host: HostState, radio: RadioState?, isHandsFree: Boolean): Int = when {
         host !is HostState.Running || radio !is RadioState.Connected -> connectionText(host, radio)
-        isMuted -> R.string.notification_muted
+
+        // The microphone may be on while nobody looks at the app, and then this is the place that says so.
+        isHandsFree -> R.string.notification_hands_free
+
         else -> R.string.notification_running
     }
 
-    fun node(context: Context, host: HostState, radio: RadioState?, isMuted: Boolean): Notification {
-        val text = context.getString(nodeText(host, radio, isMuted))
+    fun node(context: Context, host: HostState, radio: RadioState?, isHandsFree: Boolean): Notification {
+        val text = context.getString(nodeText(host, radio, isHandsFree))
         return base(context, NODE_CHANNEL)
             .setContentTitle(context.getString(R.string.notification_node_title))
             .setContentText(text)

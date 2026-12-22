@@ -7,9 +7,10 @@ share it. It implements the [LoRa-Voice protocol](../core/protocol.md), version 
 Speech recognition and synthesis run on the phone. The internet is used once, to
 download the models, and not at all if you import them from files.
 
-> **Status.** The code is covered by unit tests on the JVM, and the speech engine was
-> driven through its JNI layer on a desktop machine. Nothing has been run on a
-> physical phone or with a real radio yet. See [Testing](#testing).
+> **Status.** The code is covered by unit tests on the JVM, every screen is drawn in a
+> test by day and by night, and the speech engine was driven through its JNI layer on a
+> desktop machine. Nothing has been run on a physical phone or with a real radio yet.
+> See [Testing](#testing).
 
 ## Requirements
 
@@ -50,10 +51,21 @@ All versions are in [`gradle/libs.versions.toml`](gradle/libs.versions.toml).
 
 1. Set your radio up with the Meshtastic app: region, name and channel. Then
    disconnect it there.
-2. Start LoRa-Voice, allow Bluetooth and the microphone, and get the models.
-3. If you like, record your voice. Nobody gets it until you choose so in the
-   settings.
-4. Choose your radio and press *Start*. Speak, or type.
+2. Start LoRa-Voice. It takes you through three steps:
+   - **Radio.** The app looks for radios nearby and says what to check if it finds
+     none. Choose yours and press *Connect*. Android may ask for a PIN: it is on the
+     screen of the radio, and radios without a screen use 123456 unless somebody
+     changed it. The app connects once to see that the radio answers.
+   - **Models.** Download them, or choose files that you copied to the phone.
+   - **Voice.** If you like, record yourself for ten seconds or more. The app shows
+     the voice it made of it, lets you hear it, and asks who may have it. Nobody
+     gets it until you choose so.
+3. **Hold the large button and talk.** Let go, and what you said is sent. Slide to the
+   lock, or press the lock, to keep the microphone on. The keyboard button is for
+   typing.
+
+Messages of others are spoken as they arrive. Holding the button cuts a message off,
+and *Again* speaks it once more. *Stop* is in the settings and in the notification.
 
 Others need no LoRa-Voice to take part: they see your messages as text in any
 Meshtastic app, and you hear theirs.
@@ -90,6 +102,12 @@ protocol's state machine, and knows none of them but by interface. `NodeHost` bu
 one from the parts of the phone, `VoiceService` keeps it alive, and the view models
 show it.
 
+The screens are in `app/.../ui`: `setup/` for the welcome, the radio and the models,
+`voice/` for the user's voice, `main/` for talking, `settings/`. Each screen is a
+function of a state object and a set of actions, with a `…Route` next to it that
+connects it to a view model and to Android. `Theme.kt` holds the colours and letters of
+the [website](../demo), `Drawings.kt` its hills, the mark and the picture of a voice.
+
 ```
 microphone -> Listener -> VoiceNode -> MeshtasticRadio -> mesh
                               |
@@ -98,6 +116,15 @@ loudspeaker <- SpeechEngine <-+<------ MeshtasticRadio <- mesh
 
 Decisions worth knowing:
 
+- **Hold to talk.** The microphone is off until the talk button is held or locked, and
+  the notification says when it stays on. Holding the button also stops the message
+  that is being spoken. See [decision 9](../docs/decisions/0009-hold-to-talk.md).
+- **A radio is tried before it is kept.** `RadioTrial` connects once in the setup and
+  lets go again. That is when Android asks for the PIN, with the user looking at the
+  screen that explains it. The node connects by itself later.
+- **The look of the website.** The app does not take its colours from the wallpaper.
+  It has its own for day and night. The picture of a voice draws one stroke for each of
+  its 192 values. It is personal like the profile: shown, never logged.
 - **Half duplex.** While speech plays and for 300 ms after it, `HalfDuplexGate` makes
   the listener throw away what the microphone hears. The phone would
   otherwise send everything it speaks. It does not help against another phone
@@ -130,8 +157,8 @@ Decisions worth knowing:
 |---|---|
 | `BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT` | To find the radio and talk to it. Declared as not used for location |
 | `BLUETOOTH`, `BLUETOOTH_ADMIN`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` | The same on Android 11 and older, which treat a scan as a way to locate the phone. Not requested on newer ones |
-| `RECORD_AUDIO` | To hear you. Without it you can type |
-| `POST_NOTIFICATIONS` | To show that the node runs, with a button to stop it |
+| `RECORD_AUDIO` | To hear you while you hold the talk button or lock it, and to record your voice. Asked for when you record your voice, or when the node first starts. Without it you can type |
+| `POST_NOTIFICATIONS` | To show that the node runs and whether the microphone is on, with a button to stop it |
 | `FOREGROUND_SERVICE` and its types for connected devices, microphone and data sync | To keep the node or a download running while the app is not on the screen |
 | `WAKE_LOCK` | To keep working while the screen is off |
 | `INTERNET` | To download models, and for nothing else |
@@ -159,6 +186,12 @@ Decisions worth knowing:
 the real Meshtastic SDK against its simulated radio. `app` runs whole nodes over a
 simulated mesh that loses packets.
 
+`ScreensTest` draws every screen in every state, by day and by night, with made-up
+content, and writes the pictures to `app/build/screens/`. Four screens are also drawn
+for a phone on its side, where the setup scrolls as a whole and the welcome has no
+picture. It fails when a screen cannot be drawn. Whether a screen looks right is for
+people to judge: look at the pictures after changing one.
+
 `NativeEngineTest` speaks with the real engine through the JNI layer. It is skipped
 unless it finds a build of the library for your machine, and the models:
 
@@ -169,14 +202,20 @@ LORAVOICE_JNI_DIR=/tmp/lv/native LORAVOICE_MODELS_DIR=/path/to/models \
     ./gradlew :lib:tts:testDebugUnitTest
 ```
 
-Not covered by any test: the microphone, loudspeaker, Bluetooth, Moonshine, services
-and screens. They need a phone.
+Not covered by any test: the microphone, loudspeaker, Bluetooth, Moonshine, services,
+permission questions, and what happens when a screen is touched: holding the talk
+button, sliding to the lock, the keyboard. They need a phone. See the
+[field test](../docs/field-test.md).
 
 ## Troubleshooting
 
 **No radio is found.** Switch Bluetooth on, and disconnect the radio in the Meshtastic
 app: a radio talks to one phone at a time. On Android 11 and older, location has
-to be switched on too.
+to be switched on too. Android allows only a few searches in half a minute: if *Look
+again* finds nothing at once, wait and try again.
+
+**Android asks for a PIN.** It is on the screen of the radio while Android asks. A radio
+without a screen uses 123456, unless its owner chose another one in the Meshtastic app.
 
 **"Connecting to the radio" does not end.** The radio has not answered yet, and the app
 keeps trying. Check that it is on, near, and not connected to another phone.
@@ -185,8 +224,13 @@ keeps trying. Check that it is on, near, and not connected to another phone.
 message, mostly because it is not connected. *Not confirmed* means that it was sent, but
 no other node reported hearing it.
 
-**The radio does not answer.** Pair it in the Android Bluetooth settings if it asks for
-a code, and check that its firmware is current.
+**The radio does not answer.** Check the PIN, and that the firmware of the radio is
+current. If Android remembers a wrong PIN, remove the radio in the Bluetooth settings of
+Android and connect again.
+
+**Nothing is sent when I talk.** The microphone is on only while the large button is
+held, or after the lock was pressed. The words appear above the button as they are
+recognised.
 
 **Everyone speaks in the same voice.** The others have to run LoRa-Voice, have recorded
 a voice and share it. After a lost request the app waits at least five minutes before
@@ -202,4 +246,6 @@ notification. Exempt the app from battery optimisation in the Android settings.
 
 GNU General Public License, version 3 or later, like the Meshtastic SDK that the app is
 built on. Moonshine's code and the models listed in this app are under the MIT licence,
-ZONOS3-Mini is under the Apache License 2.0.
+ZONOS3-Mini is under the Apache License 2.0. The fonts Overpass and Overpass Mono in
+`app/src/main/res/font/` are under the
+[SIL Open Font License 1.1](app/src/main/assets/licenses/Overpass-OFL.txt).

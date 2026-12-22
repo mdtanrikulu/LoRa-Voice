@@ -48,6 +48,9 @@ class AppContainer(context: Context) {
         dispatcher = Dispatchers.IO,
     )
 
+    /** How loud the microphone of the node hears right now, from 0 to 1. Zero while it is off. */
+    val microphoneLevel = MutableStateFlow(0f)
+
     /** While true, the microphone belongs to the voice recording and not to the node. */
     val isRecordingVoice = MutableStateFlow(false)
     val recorder = VoiceRecorder(microphone, isOpen = gate::isMicrophoneOpen)
