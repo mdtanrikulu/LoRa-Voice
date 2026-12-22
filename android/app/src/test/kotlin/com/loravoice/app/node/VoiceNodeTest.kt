@@ -4,6 +4,7 @@ import com.loravoice.app.node.ChatMessage.DeliveryState
 import com.loravoice.protocol.NodeId
 import com.loravoice.protocol.ProfileRequest
 import com.loravoice.protocol.ProfileStatus
+import com.loravoice.protocol.ProfileTiming
 import com.loravoice.protocol.Sharing
 import com.loravoice.protocol.VoiceProfile
 import com.loravoice.radio.MeshMessage
@@ -37,6 +38,7 @@ class VoiceNodeTest {
         canSpeak: Boolean = true,
         canListen: Boolean = true,
         millisPerMessage: Long? = 1_000,
+        handsFree: Boolean = true,
     ) {
         val radio = FakeRadio(id, mesh)
         val ear = FakeEar()
@@ -53,6 +55,8 @@ class VoiceNodeTest {
         )
 
         init {
+            // Most tests are about what happens to speech, and none of them should need a finger on a button.
+            node.setHandsFree(handsFree)
             scope.backgroundScope.launch { node.run() }
         }
     }
@@ -230,24 +234,132 @@ class VoiceNodeTest {
     }
 
     @Test
-    fun `muting and pausing stop the microphone`() = runTest {
+    fun `the microphone is off until the user asks for it`() = runTest {
+        val me = Person(this, ANN, handsFree = false)
+        runCurrent()
+        assertEquals(0, me.ear.microphones)
+        assertFalse(me.node.sound.value.isListening)
+
+        me.node.setTalking(true)
+        runCurrent()
+        assertEquals(1, me.ear.microphones)
+        assertTrue(me.node.sound.value.isListening)
+        me.ear.begin("on my")
+        runCurrent()
+        assertEquals("on my", me.node.sound.value.heard)
+
+        // Letting go sends what was begun, without waiting for a pause.
+        me.node.setTalking(false)
+        runCurrent()
+        assertEquals(0, me.ear.microphones)
+        assertFalse(me.node.sound.value.isListening)
+        assertNull(me.node.sound.value.heard)
+        assertEquals(listOf("on my"), me.node.messages.value.map { it.text })
+
+        me.node.setHandsFree(true)
+        runCurrent()
+        assertEquals(1, me.ear.microphones)
+        // The button changes nothing while the microphone stays on anyway.
+        me.node.setTalking(true)
+        me.node.setTalking(false)
+        runCurrent()
+        assertEquals(1, me.ear.microphones)
+        me.node.setHandsFree(false)
+        runCurrent()
+        assertEquals(0, me.ear.microphones)
+    }
+
+    @Test
+    fun `holding the button cuts the speaker off and keeps it quiet`() = runTest {
+        val me = Person(this, ANN, handsFree = false, millisPerMessage = 5_000)
+        runCurrent()
+        me.hear("one")
+        me.hear("two")
+        advanceTimeBy(11_000)
+        assertEquals(listOf("one"), me.mouth.texts)
+        val one = me.node.messages.value.first()
+        assertEquals(one.id, me.node.sound.value.speaking)
+
+        me.node.setTalking(true)
+        runCurrent()
+        assertNull(me.node.sound.value.speaking)
+        assertNull(me.node.sound.value.speakingFor)
+        advanceTimeBy(60_000)
+        assertEquals(listOf("one"), me.mouth.texts)
+
+        // What was cut off is not repeated by itself, and what waited follows.
+        me.node.setTalking(false)
+        runCurrent()
+        assertEquals(listOf("one", "two"), me.mouth.texts)
+        assertFalse(me.node.messages.value.any { it.isUnspoken })
+    }
+
+    @Test
+    fun `a message is spoken again on request, before the ones that wait`() = runTest {
+        val me = Person(this, ANN, millisPerMessage = 1_000)
+        runCurrent()
+        me.hear("one")
+        advanceTimeBy(15_000)
+        assertEquals(listOf("one"), me.mouth.texts)
+        val one = me.node.messages.value.single()
+        assertEquals(ChatMessage.SpokenVoice.NEUTRAL, one.voice)
+
+        me.hear("two")
+        me.node.speakAgain(one.id)
+        // Asking twice does not speak it twice.
+        me.node.speakAgain(one.id)
+        me.node.speakAgain(-1)
+        advanceTimeBy(15_000)
+        assertEquals(listOf("one", "one", "two"), me.mouth.texts)
+
+        // The user's own messages are not spoken.
+        me.node.send("mine")
+        runCurrent()
+        me.node.speakAgain(me.node.messages.value.last().id)
+        advanceTimeBy(15_000)
+        assertEquals(3, me.mouth.spoken.size)
+    }
+
+    @Test
+    fun `a voice that arrives is shown, and no longer when it is gone`() = runTest {
+        val bobsVoice = testVoice(2)
+        val ann = Person(this, ANN)
+        val bob = Person(this, BOB, bobsVoice, Sharing.Everyone)
+        runCurrent()
+        assertEquals(emptyMap(), ann.node.voices.value)
+        bob.ear.say("hello ann")
+        advanceTimeBy(30_000)
+
+        val heard = ann.node.messages.value.single()
+        assertEquals(KnownVoice(bobsVoice, since = heard.id), ann.node.voices.value[BOB])
+        assertEquals(ChatMessage.SpokenVoice.THEIRS, heard.voice)
+        // Nobody asked for the voice of Ann, and she shares none.
+        assertEquals(emptyMap(), bob.node.voices.value)
+
+        // A voice that is not confirmed for too long is forgotten, and the next message tells.
+        mesh.isLost = { _, _ -> true }
+        advanceTimeBy(ProfileTiming.PROFILE_MAX_AGE)
+        ann.hear("anyone", from = BOB)
+        advanceTimeBy(30_000)
+        assertEquals(emptyMap(), ann.node.voices.value)
+        assertEquals(ChatMessage.SpokenVoice.NEUTRAL, ann.node.messages.value.last().voice)
+    }
+
+    @Test
+    fun `pausing stops the microphone and the speaker`() = runTest {
         val me = Person(this, ANN)
         runCurrent()
         assertTrue(me.node.sound.value.isListening)
-        me.node.setMuted(true)
-        runCurrent()
-        assertEquals(0, me.ear.listeners)
-        assertFalse(me.node.sound.value.isListening)
-        me.node.setMuted(false)
         me.node.setPaused(true)
         runCurrent()
-        assertEquals(0, me.ear.listeners)
+        assertEquals(0, me.ear.microphones)
+        assertFalse(me.node.sound.value.isListening)
         me.hear("wait")
         advanceTimeBy(30_000)
         assertEquals(emptyList(), me.mouth.spoken)
         me.node.setPaused(false)
         runCurrent()
-        assertEquals(1, me.ear.listeners)
+        assertEquals(1, me.ear.microphones)
         assertEquals(listOf("wait"), me.mouth.texts)
     }
 
@@ -470,6 +582,123 @@ class VoiceNodeTest {
         me.hear("in time")
         runCurrent()
         assertEquals(listOf("in time"), me.node.messages.value.map { it.text })
+    }
+
+    @Test
+    fun `what is said to one person reaches that person alone`() = runTest {
+        val ann = Person(this, ANN)
+        val bob = Person(this, BOB)
+        val carol = Person(this, CAROL)
+        runCurrent()
+        ann.node.talkTo(BOB)
+        ann.ear.say("only for you")
+        runCurrent()
+        ann.node.send("typed for you")
+        advanceTimeBy(20_000)
+
+        assertEquals(listOf("only for you", "typed for you"), bob.node.messages.value.map { it.text })
+        assertTrue(bob.node.messages.value.all { it.isDirect })
+        assertTrue(carol.node.messages.value.isEmpty())
+        assertEquals(listOf(BOB, BOB), ann.node.messages.value.map { it.to })
+        assertTrue(ann.node.messages.value.all { it.delivery == DeliveryState.RECEIVED })
+
+        ann.node.talkTo(null)
+        ann.ear.say("for everyone")
+        advanceTimeBy(20_000)
+        assertEquals("for everyone", carol.node.messages.value.single().text)
+        assertFalse(bob.node.messages.value.last().isDirect)
+        assertNull(ann.node.messages.value.last().to)
+        assertEquals(DeliveryState.HEARD, ann.node.messages.value.last().delivery)
+    }
+
+    @Test
+    fun `a sentence goes to whom it was begun for`() = runTest {
+        val ann = Person(this, ANN)
+        val bob = Person(this, BOB)
+        val carol = Person(this, CAROL)
+        runCurrent()
+        ann.node.talkTo(BOB)
+        ann.ear.begin("between you and")
+        runCurrent()
+        // The user turns to everyone before the sentence is over.
+        ann.node.talkTo(null)
+        ann.ear.say("between you and me")
+        ann.ear.say("hello all")
+        advanceTimeBy(20_000)
+
+        assertEquals(listOf(BOB, null), ann.node.messages.value.map { it.to })
+        assertEquals(listOf("hello all"), carol.node.messages.value.map { it.text })
+        assertEquals(listOf("between you and me", "hello all"), bob.node.messages.value.map { it.text })
+    }
+
+    @Test
+    fun `a sentence for everyone does not become private at its end`() = runTest {
+        val ann = Person(this, ANN)
+        val carol = Person(this, CAROL)
+        runCurrent()
+        ann.ear.begin("hello")
+        runCurrent()
+        ann.node.talkTo(BOB)
+        ann.ear.say("hello all")
+        advanceTimeBy(20_000)
+        assertNull(ann.node.messages.value.single().to)
+        assertEquals("hello all", carol.node.messages.value.single().text)
+    }
+
+    @Test
+    fun `a message that others passed on is received when its receiver says so`() = runTest {
+        val ann = Person(this, ANN)
+        Person(this, BOB)
+        ann.radio.receiverDelay = 30_000
+        runCurrent()
+        ann.node.talkTo(BOB)
+        ann.node.send("far away")
+        advanceTimeBy(10_000)
+        assertEquals(DeliveryState.HEARD, ann.node.messages.value.single().delivery)
+        advanceTimeBy(30_000)
+        assertEquals(DeliveryState.RECEIVED, ann.node.messages.value.single().delivery)
+    }
+
+    @Test
+    fun `a message for somebody out of reach is not called received`() = runTest {
+        val ann = Person(this, ANN)
+        runCurrent()
+        ann.node.talkTo(BOB)
+        ann.node.send("anybody there")
+        advanceTimeBy(20_000)
+        assertEquals(DeliveryState.NOT_CONFIRMED, ann.node.messages.value.single().delivery)
+
+        // A radio in between repeats it, which tells nothing about the receiver.
+        mesh.relays = 1
+        ann.node.send("and now")
+        advanceTimeBy(VoiceNode.RECEIVER_WAIT * 2)
+        assertEquals(DeliveryState.HEARD, ann.node.messages.value.last().delivery)
+    }
+
+    @Test
+    fun `a message for a node without a known key says why it did not go out`() = runTest {
+        val ann = Person(this, ANN)
+        val bob = Person(this, BOB)
+        ann.radio.withoutKey += BOB
+        runCurrent()
+        ann.node.talkTo(BOB)
+        ann.node.send("psst")
+        advanceTimeBy(20_000)
+        assertEquals(DeliveryState.NO_KEY, ann.node.messages.value.single().delivery)
+        assertTrue(bob.node.messages.value.isEmpty())
+        assertTrue(mesh.sent.isEmpty())
+    }
+
+    @Test
+    fun `nobody talks to themselves or to everyone alone`() = runTest {
+        val ann = Person(this, ANN)
+        runCurrent()
+        ann.node.talkTo(ANN)
+        assertNull(ann.node.target.value)
+        ann.node.talkTo(NodeId.BROADCAST)
+        assertNull(ann.node.target.value)
+        ann.node.talkTo(BOB)
+        assertEquals(BOB, ann.node.target.value)
     }
 
     private companion object {

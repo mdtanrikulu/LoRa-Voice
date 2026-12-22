@@ -51,6 +51,13 @@ class NodeHost(private val container: AppContainer) {
     private val mutableState = MutableStateFlow<HostState>(HostState.Stopped)
     val state: StateFlow<HostState> = mutableState.asStateFlow()
 
+    /** The engine of the running node. */
+    @Volatile
+    private var engine: SpeechEngine? = null
+
+    /** Held while an engine exists only for a sample. Two engines at once would need more memory than phones have. */
+    private val sample = Mutex()
+
     /**
      * Runs until cancelled, or until it finds that it cannot run, which [state] tells then.
      *
@@ -76,10 +83,11 @@ class NodeHost(private val container: AppContainer) {
         val canSpeak = withContext(Dispatchers.IO) { SpeechEngine.isSupported() }
         if (canSpeak && !container.models.isInstalled(voiceModel)) return failed(Reason.MODELS_MISSING)
         val engine = try {
-            if (canSpeak) openEngine(voiceModel) else null
+            if (canSpeak) sample.withLock { openEngine(voiceModel) } else null
         } catch (_: SpeechEngineException) {
             return failed(Reason.ENGINE_FAILED)
         }
+        this.engine = engine
         try {
             coroutineScope {
                 val radio = MeshtasticRadio.overBluetooth(this)
@@ -106,10 +114,39 @@ class NodeHost(private val container: AppContainer) {
                 settings.mapNotNull { it.radio?.address }.distinctUntilChanged().collect(radio::connect)
             }
         } finally {
+            this.engine = null
             // Waits for speech in progress to stop, which must not hold up the main thread.
             withContext(NonCancellable + Dispatchers.IO) { engine?.close() }
         }
         return HostState.Stopped
+    }
+
+    /**
+     * Speaks [text] with [voice] through the loudspeaker, for the user to hear what a voice is like. Uses the engine of
+     * the running node. If none runs, the model is loaded for this alone, which takes several seconds. Calls [onSound]
+     * when the first sound is there. Returns false if the phone may not make sound now.
+     *
+     * @throws SpeechEngineException if the phone cannot speak or the model cannot be loaded.
+     */
+    suspend fun speakSample(text: String, voice: FloatArray, onSound: () -> Unit): Boolean {
+        // A node that is starting will have an engine in a moment.
+        state.first { it != HostState.Starting }
+        engine?.let { return speak(it, text, voice, onSound) }
+        return sample.withLock {
+            val model = container.catalog.voice
+            val own = openEngine(model)
+            try {
+                speak(own, text, voice, onSound)
+            } finally {
+                withContext(NonCancellable + Dispatchers.IO) { own.close() }
+            }
+        }
+    }
+
+    private suspend fun speak(engine: SpeechEngine, text: String, voice: FloatArray, onSound: () -> Unit): Boolean {
+        val language = container.settings.settings.first().language
+        val mouth = PhoneMouth(engine, container.loudspeaker, onSound) { language }
+        return mouth.speak(mouth.prepare(text) ?: return true, voice)
     }
 
     private suspend fun openEngine(model: VoiceModel): SpeechEngine = SpeechEngine.open(
@@ -122,6 +159,7 @@ class NodeHost(private val container: AppContainer) {
         model = container.settings.settings.map { container.catalog.hearing(it.language) }.distinctUntilChanged(),
         microphone = container.microphone,
         gate = container.gate,
+        onLevel = { container.microphoneLevel.value = it },
     )
 
     private fun failed(reason: Reason) = HostState.Failed(reason)

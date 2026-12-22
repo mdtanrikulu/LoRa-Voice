@@ -23,7 +23,12 @@ Version 2 is a new start and does not interoperate with earlier code.
 - A pause of 2.5 seconds between two texts. Firmware since 2.7 drops faster ones, so that
   only the first part of a long message arrived.
 - `python/`: an implementation for computers, with the command `lora-voice`.
-- `android/`: an app that talks to the radio through the official Meshtastic SDK.
+- `android/`: an app that talks to the radio through the official Meshtastic SDK. It
+  guides through finding the radio, getting the models and recording a voice, and then
+  works like a walkie-talkie: the microphone is on while the talk button is held, or
+  after it is locked. It looks like the website, by day and by night. It lists the
+  radios that the user's radio has heard, and any of them can be talked to alone, with
+  direct messages that the radio encrypts.
 - `demo/`: a web page with two simulated radios and voices from the real speech engine.
   Packets wait half way, so that their size and time on air can be read.
 - `demo/spec/`: the specification as a web page, with a packet inspector, an airtime

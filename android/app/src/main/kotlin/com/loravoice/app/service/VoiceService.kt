@@ -85,7 +85,7 @@ class VoiceService : Service() {
                         ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
                 }
             }
-        val notification = Notifications.node(this, HostState.Starting, radio = null, isMuted = false)
+        val notification = Notifications.node(this, HostState.Starting, radio = null, isHandsFree = false)
         ServiceCompat.startForeground(this, Notifications.NODE_ID, notification, types)
     }
 
@@ -105,12 +105,12 @@ class VoiceService : Service() {
     private suspend fun updateNotification() {
         container.host.state.flatMapLatest { host ->
             if (host is HostState.Running) {
-                combine(host.radio.state, host.node.muted) { radio, isMuted -> Triple(host, radio, isMuted) }
+                combine(host.radio.state, host.node.talk) { radio, talk -> Triple(host, radio, talk.isHandsFree) }
             } else {
                 flowOf(Triple(host, null, false))
             }
-        }.distinctUntilChanged().collect { (host, radio, isMuted) ->
-            val notification = Notifications.node(this, host, radio, isMuted)
+        }.distinctUntilChanged().collect { (host, radio, isHandsFree) ->
+            val notification = Notifications.node(this, host, radio, isHandsFree)
             NotificationManagerCompat.from(this).notify(Notifications.NODE_ID, notification)
         }
     }

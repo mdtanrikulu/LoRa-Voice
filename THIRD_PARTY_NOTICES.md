@@ -36,5 +36,9 @@ in this repository.
 - the fonts [Overpass and Overpass Mono](https://github.com/RedHatOfficial/Overpass), under
   the [SIL Open Font License 1.1](demo/fonts/OFL.txt).
 
+`android/app/src/main/res/font/` contains the same two fonts as variable fonts, from
+[Google Fonts](https://github.com/google/fonts/tree/main/ofl), under the same
+[licence](android/app/src/main/assets/licenses/Overpass-OFL.txt).
+
 "Meshtastic" is a registered trademark of Meshtastic LLC. This project is not
 affiliated with or endorsed by Meshtastic, Zyphra or Moonshine AI.

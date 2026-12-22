@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="launcher_background">#0F4C5C</color>
+    <!-- Ink, with the five bars of the mark in the yellow of the sun on it. -->
+    <color name="launcher_background">#0B2B33</color>
+    <!-- What the window shows before the first screen is drawn: the sky. -->
+    <color name="window_background">#FFCF33</color>
 </resources>

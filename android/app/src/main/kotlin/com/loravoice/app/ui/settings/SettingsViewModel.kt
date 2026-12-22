@@ -7,6 +7,7 @@ import com.loravoice.app.node.HostState
 import com.loravoice.app.settings.Settings
 import com.loravoice.app.settings.SharingMode
 import com.loravoice.app.ui.asStateOf
+import com.loravoice.app.ui.names
 import com.loravoice.protocol.DisplayText
 import com.loravoice.protocol.NodeId
 import com.loravoice.radio.RadioChannel
@@ -25,17 +26,19 @@ data class SettingsState(
     val channels: List<RadioChannel> = emptyList(),
     /** Nodes to choose from with their names, the chosen ones included even if the radio does not know them. */
     val nodes: List<Pair<NodeId, String?>> = emptyList(),
+    /** A node runs or is starting. */
+    val isRunning: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModel(private val container: AppContainer) : ViewModel() {
-    private class Mesh(val state: RadioState, val names: Map<NodeId, String>)
+    private class Mesh(val state: RadioState, val names: Map<NodeId, String>, val isRunning: Boolean)
 
     private val mesh: Flow<Mesh> = container.host.state.flatMapLatest { host ->
         if (host is HostState.Running) {
-            combine(host.radio.state, host.radio.nodeNames, ::Mesh)
+            combine(host.radio.state, host.radio.nodes) { state, nodes -> Mesh(state, nodes.names(), isRunning = true) }
         } else {
-            flowOf(Mesh(RadioState.Disconnected, emptyMap()))
+            flowOf(Mesh(RadioState.Disconnected, emptyMap(), isRunning = host == HostState.Starting))
         }
     }
 
@@ -44,7 +47,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         val nodes = (settings.chosenNodes + mesh.names.keys - setOfNotNull(connected?.localNode))
             .map { it to mesh.names[it]?.let(DisplayText::clean)?.ifBlank { null } }
             .sortedWith(compareBy({ it.first !in settings.chosenNodes }, { it.second?.lowercase() ?: "￿" }))
-        SettingsState(settings, connected?.channels.orEmpty(), nodes)
+        SettingsState(settings, connected?.channels.orEmpty(), nodes, mesh.isRunning)
     }.asStateOf(this, SettingsState())
 
     fun setChannel(channel: Int) {
